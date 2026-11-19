@@ -1,6 +1,6 @@
 #pragma once
 // TransactionManager — BEGIN / COMMIT / ABORT using our own Stack of staged operations.
-// Owner: Farhan (T-11). Contract: TRD §5.8. D-06: one COMMIT = one version; no nesting.
+// Task T-11. Contract: TRD §5.8. D-06: one COMMIT = one version; no nesting.
 
 #include <cstddef>
 #include <string>
@@ -34,6 +34,6 @@ public:
     void abort();
 
 private:
-    // TODO(Farhan, T-11): a Stack<StagedOp> and an "open" flag. The stack gives ops back LIFO:
-    // COMMIT must apply them in staging order (SET a 1; SET a 2 must leave a = 2).
+    Stack<StagedOp> ops;     // staged in order; the top is the most recent op
+    bool open = false;
 };

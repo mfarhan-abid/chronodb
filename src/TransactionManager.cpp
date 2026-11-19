@@ -1,30 +1,43 @@
 #include "chronodb/TransactionManager.h"
 
+#include <cassert>
+
+// Task T-11 (FR-08, D-06). The manager only STAGES operations; it never touches the tree, the hash table or the
+// version table. That is what makes ABORT trivially atomic: dropping the stack leaves everything else untouched.
+// COMMIT (in ChronoDB) takes the ops and applies them as ONE new version.
+
 bool TransactionManager::begin() {
-    // TODO(Farhan, T-11): open a transaction; false if one is already open (D-06, no nesting).
-    return false;
+    if (open) return false;      // no nested transactions (D-06)
+    open = true;
+    return true;
 }
 
 bool TransactionManager::isOpen() const {
-    // TODO(Farhan, T-11): return the open flag.
-    return false;
+    return open;
 }
 
 std::size_t TransactionManager::staged() const {
-    // TODO(Farhan, T-11): number of staged ops.
-    return 0;
+    return ops.size();
 }
 
 void TransactionManager::stage(const StagedOp& op) {
-    // TODO(Farhan, T-11): push op on the stack (TRD §5.8).
-    (void)op;
+    assert(open && "stage() without an open transaction");
+    ops.push(op);
 }
 
 void TransactionManager::takeAll(DynamicArray<StagedOp>& outInOrder) {
-    // TODO(Farhan, T-11): empty the stack into outInOrder in STAGING order (the stack is LIFO), close the txn.
-    (void)outInOrder;
+    // The stack returns the NEWEST op first. Popping into a temporary array reverses the order once; reading that
+    // array backwards reverses it again, giving staging order. Order matters: SET a 1; SET a 2 must end with a = 2.
+    DynamicArray<StagedOp> newestFirst;
+    while (!ops.empty()) {
+        newestFirst.push_back(ops.top());
+        ops.pop();
+    }
+    for (std::size_t i = newestFirst.size(); i > 0; --i) outInOrder.push_back(newestFirst[i - 1]);
+    open = false;
 }
 
 void TransactionManager::abort() {
-    // TODO(Farhan, T-11): drop every staged op and close the txn; touch nothing else (AC-08).
+    ops.clear();
+    open = false;
 }
