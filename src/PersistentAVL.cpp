@@ -1,7 +1,8 @@
 #include "chronodb/PersistentAVL.h"
 
 // Persistent AVL tree with path copying.
-// T-05: insert, get, height, balanceFactor (+ trace events). T-06: markDeleted. T-07: range, prefix, liveCount.
+// T-05: insert, get, height, balanceFactor (+ trace events). T-06: markDeleted (tombstones, D-04).
+// T-07: range, prefix, liveCount.
 //
 // THE ONE RULE: an existing node is never modified (its fields are const). To "change" a tree we build new
 // nodes along the path from the root to the change and point them at the untouched subtrees, which are shared
@@ -99,6 +100,27 @@ const AVLNode* insertRec(NodePool& pool, const AVLNode* n, const std::string& ke
     return pool.make(key, val, false, n->left, n->right, bornIn);
 }
 
+// Path-copies down to key (which must exist and be live) and replaces that node with a tombstone copy.
+// The tree's shape does not change, so no rebalancing is needed. O(log n) new nodes.
+const AVLNode* deleteRec(NodePool& pool, const AVLNode* n, const std::string& key, int bornIn, TraceSink* trace) {
+    emit(trace, TraceEvent::COMPARE, n->key);
+    if (key < n->key) {
+        emit(trace, TraceEvent::GO_LEFT, n->key);
+        const AVLNode* newLeft = deleteRec(pool, n->left, key, bornIn, trace);
+        emit(trace, TraceEvent::COPY, n->key, 0, 1);
+        return copyWith(pool, n, newLeft, n->right, bornIn);
+    }
+    if (n->key < key) {
+        emit(trace, TraceEvent::GO_RIGHT, n->key);
+        const AVLNode* newRight = deleteRec(pool, n->right, key, bornIn, trace);
+        emit(trace, TraceEvent::COPY, n->key, 0, 1);
+        return copyWith(pool, n, n->left, newRight, bornIn);
+    }
+    // Found: same children, deleted = true. The value is dropped (older versions still hold it in their own node).
+    emit(trace, TraceEvent::TOMBSTONE, n->key, 0, 1);
+    return pool.make(n->key, "", true, n->left, n->right, bornIn);
+}
+
 }  // namespace
 
 const AVLNode* insert(NodePool& pool, const AVLNode* root, const std::string& key, const std::string& val,
@@ -112,11 +134,14 @@ const AVLNode* insert(NodePool& pool, const AVLNode* root, const std::string& ke
 
 const AVLNode* markDeleted(NodePool& pool, const AVLNode* root, const std::string& key, int bornIn,
                            bool& found, TraceSink* trace) {
-    // TODO(T-06): path-copy down to key and replace it with a tombstone copy; found = false and return
-    // root unchanged if absent or already deleted (D-04).
-    (void)pool; (void)key; (void)bornIn; (void)trace;
-    found = false;
-    return root;
+    // Check first, so deleting a missing key allocates nothing and returns the same root (no new version, PRD §14).
+    std::string ignored;
+    found = get(root, key, ignored);
+    if (!found) return root;
+    const std::size_t before = pool.allocated();
+    const AVLNode* newRoot = deleteRec(pool, root, key, bornIn, trace);
+    emit(trace, TraceEvent::DONE, key, height(newRoot), static_cast<int>(pool.allocated() - before));
+    return newRoot;
 }
 
 bool get(const AVLNode* root, const std::string& key, std::string& out) {

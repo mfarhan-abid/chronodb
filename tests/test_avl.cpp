@@ -153,4 +153,66 @@ TEST(very_long_key_10000_chars) {
     CHECK_EQ(out, std::string("v"));
 }
 
-// TODO(T-06): delete_hides / delete_keeps_history / delete_then_readd / delete_absent_found_false
+// ---------- T-06: tombstone delete (AC-04) ----------
+
+TEST(delete_hides) {
+    NodePool pool;
+    const AVLNode* r = pavl::insert(pool, nullptr, "a", "1", 1);
+    r = pavl::insert(pool, r, "b", "2", 2);
+    bool found = false;
+    const AVLNode* d = pavl::markDeleted(pool, r, "a", 3, found);
+    CHECK(found);
+    std::string out;
+    CHECK(!pavl::get(d, "a", out));
+    CHECK(pavl::get(d, "b", out));
+    CHECK(validAVL(d));
+    CHECK_EQ(d->height, r->height);          // tombstones never change the shape
+}
+
+TEST(delete_keeps_history) {
+    NodePool pool;
+    const AVLNode* v1 = pavl::insert(pool, nullptr, "a", "1", 1);
+    bool found = false;
+    const AVLNode* v2 = pavl::markDeleted(pool, v1, "a", 2, found);
+    std::string out;
+    CHECK(pavl::get(v1, "a", out));
+    CHECK_EQ(out, std::string("1"));
+    CHECK(!pavl::get(v2, "a", out));
+    CHECK(v1->hash != v2->hash);             // the deleted flag is part of the Merkle hash
+}
+
+TEST(delete_then_readd) {
+    NodePool pool;
+    const AVLNode* r = pavl::insert(pool, nullptr, "a", "1", 1);
+    bool found = false;
+    r = pavl::markDeleted(pool, r, "a", 2, found);
+    r = pavl::insert(pool, r, "a", "5", 3);
+    std::string out;
+    CHECK(pavl::get(r, "a", out));
+    CHECK_EQ(out, std::string("5"));
+}
+
+TEST(delete_absent_found_false) {
+    NodePool pool;
+    const AVLNode* r = pavl::insert(pool, nullptr, "a", "1", 1);
+    const std::size_t before = pool.allocated();
+    bool found = true;
+    CHECK(pavl::markDeleted(pool, r, "zzz", 2, found) == r);   // same root: no new version
+    CHECK(!found);
+    const AVLNode* d = pavl::markDeleted(pool, r, "a", 2, found);
+    CHECK(pavl::markDeleted(pool, d, "a", 3, found) == d);     // already deleted
+    CHECK(!found);
+    CHECK(pavl::markDeleted(pool, nullptr, "a", 1, found) == nullptr);
+    CHECK(!found);
+    CHECK_EQ(pool.allocated(), before + 1);                    // only the one real delete allocated
+}
+
+TEST(delete_traces_tombstone) {
+    NodePool pool;
+    KindRecorder rec;
+    const AVLNode* r = pavl::insert(pool, nullptr, "a", "1", 1);
+    bool found = false;
+    pavl::markDeleted(pool, r, "a", 2, found, &rec);
+    CHECK(rec.saw(TraceEvent::TOMBSTONE));
+    CHECK(rec.saw(TraceEvent::DONE));
+}
