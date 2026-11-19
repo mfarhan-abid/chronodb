@@ -178,4 +178,26 @@ TEST(color_off_has_no_escape_chars) {
     CHECK(out.find('\x1b') == std::string::npos);
 }
 
-// TODO(T-17..T-27): TREE/TRACE/EXPORT/PLAY/VERIFY/TAMPER rows and did_you_mean_cases (AC-24) when those land.
+TEST(log_graph_golden) {
+    ChronoDB db;
+    const char* const setup[] = {"AUTHOR ali", "SET a 1", "TAG v1 first", "ROLLBACK v0"};
+    CHECK_EQ(run(db, setup, 4, "LOG --graph"), std::string(
+        "o v2  ali  2026-11-20 09:02  \"rollback to v0\"\n"
+        "|\n"
+        "* v1 [first]  ali  2026-11-20 09:01  \"SET a\"\n"
+        "|\n"
+        "* v0  system  ----------------  \"empty database\"\n"));
+}
+
+TEST(tree_through_cli) {
+    ChronoDB db;
+    const char* const setup[] = {"SET b x", "SET a x", "SET c x"};
+    CHECK_EQ(run(db, setup, 3, "TREE @v3 --compare v2"), std::string(
+        "    /-- c (h1, bf 0) NEW\n"
+        "b (h2, bf 0) NEW\n"
+        "    \\-- a (h1, bf 0)\n"
+        "new: 2 | shared with v2: 1\n"));
+    CHECK_EQ(run("TREE"), std::string("(empty tree)\n"));
+}
+
+// TODO(T-18..T-27): TREE/TRACE/EXPORT/PLAY/VERIFY/TAMPER rows and did_you_mean_cases (AC-24) when those land.

@@ -357,7 +357,7 @@ bool CommandParser::execute(const std::string& line, std::ostream& out) {
         DiffStats stats{0, 0, 0, 0, 0};
         const Status st = db.diff(a[0], a[1], changes, stats);
         if (!st.ok) { report(st); return true; }
-        // TODO(Farhan, T-22): column alignment and the final golden-text format (freeze at the end of W5).
+        // Task T-22: + green added, - red removed, ~ yellow changed, then the honest stats line (FR-06).
         if (changes.empty()) out << "no differences\n";
         for (std::size_t i = 0; i < changes.size(); ++i) {
             const Change& c = changes[i];
@@ -416,13 +416,24 @@ bool CommandParser::execute(const std::string& line, std::ostream& out) {
         db.setAuthor(a[0]);
         out << ansi.okMark() << " author = " << a[0] << '\n';
     } else if (cmd == "LOG") {
+        const VersionTable& vt = db.versions();
         if (argc == 1) {
             if (toUpper(a[0]) != "--GRAPH") { fail(std::string("usage: ") + info->usage); return true; }
-            // TODO(Farhan, T-22): LOG --graph timeline (with forks when T-32 is built).
-            fail("LOG --graph not implemented yet (T-22)");
+            // Task T-22 (FR-12): newest first, like git. A filled dot = a version that built new nodes; a hollow dot =
+            // a pointer move (ROLLBACK/UNDO/REDO, 0 new nodes). Branch forks come with T-32 (stretch).
+            const std::string line = ansi.on() ? "\u2502" : "|";
+            for (int v = vt.head(); v >= 0; --v) {
+                const VersionInfo& vi = vt.info(v);
+                const bool moved = v > 0 && vi.newNodes == 0;
+                const std::string dot = ansi.on() ? (moved ? "\u25cb" : "\u25cf") : (moved ? "o" : "*");
+                const std::string tagNames = tagsOf(db.tags(), v);
+                out << (moved ? ansi.yellow(dot) : ansi.green(dot)) << ' ' << ansi.bold("v" + std::to_string(v))
+                    << (tagNames.empty() ? std::string() : " " + ansi.cyan("[" + tagNames + "]")) << "  " << vi.author
+                    << "  " << formatTime(vi.time) << "  \"" << vi.message << "\"\n";
+                if (v > 0) out << line << '\n';
+            }
             return true;
         }
-        const VersionTable& vt = db.versions();
         for (int v = 0; v <= vt.head(); ++v) {
             const VersionInfo& vi = vt.info(v);
             const std::string tagNames = tagsOf(db.tags(), v);
@@ -531,17 +542,26 @@ bool CommandParser::execute(const std::string& line, std::ostream& out) {
     } else if (cmd == "HASHVIZ") {
         hashViz(out, db.table(), ansi);
     } else if (cmd == "STATS") {
+        // Task T-21 (FR-14): the memory meter. Path copying vs copy-everything, bars scaled to the larger number.
         const StatsReport r = db.stats();
-        // TODO(Farhan, T-21): turn this into the visual memory meter (bars) once the numbers are real.
-        const double ratio = r.nodesAllocated == 0 ? 0.0
-                                                   : static_cast<double>(r.copyEverythingNodes) / static_cast<double>(r.nodesAllocated);
-        std::ostringstream ratioText;
-        ratioText << std::fixed << std::setprecision(1) << ratio;
-        std::ostringstream load;
+        const std::size_t biggest = r.copyEverythingNodes > r.nodesAllocated ? r.copyEverythingNodes : r.nodesAllocated;
+        const std::string block = ansi.on() ? "█" : "#";
+        auto bar = [&](std::size_t value) {
+            const std::size_t width = biggest == 0 ? 0 : (value * 30 + biggest - 1) / biggest;
+            std::string b;
+            for (std::size_t i = 0; i < width; ++i) b += block;
+            return b + std::string(30 - width, ' ');
+        };
+        std::ostringstream ratio, load;
+        if (r.nodesAllocated == 0) ratio << "-";
+        else ratio << std::fixed << std::setprecision(1)
+                   << static_cast<double>(r.copyEverythingNodes) / static_cast<double>(r.nodesAllocated) << "x";
         load << std::fixed << std::setprecision(2) << r.loadFactor;
         out << ansi.cyan("versions " + std::to_string(r.versions)) << ansi.dot() << "live keys " << r.liveKeys << '\n'
-            << "path copying     " << std::right << std::setw(10) << r.nodesAllocated << " nodes\n"
-            << "copy-everything  " << std::setw(10) << r.copyEverythingNodes << " nodes   (" << ratioText.str() << "x more)\n"
+            << "path copying     " << ansi.green(bar(r.nodesAllocated)) << ' ' << std::right << std::setw(10)
+            << r.nodesAllocated << " nodes\n"
+            << "copy-everything  " << ansi.red(bar(r.copyEverythingNodes)) << ' ' << std::setw(10)
+            << r.copyEverythingNodes << " nodes  (" << ratio.str() << " the memory of path copying)\n"
             << "hash table " << r.hashSize << " keys" << ansi.dot() << r.buckets << " buckets" << ansi.dot() << "load "
             << load.str() << ansi.dot() << "longest chain " << r.longestChain << '\n';
     } else if (cmd == "VERIFY") {

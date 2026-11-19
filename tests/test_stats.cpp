@@ -1,6 +1,11 @@
 // STATS tests — owner: Farhan (T-21). AC-26 (05_Testing §2).
 #include "TestFramework.h"
+#include <sstream>
+#include <string>
+
+#include "chronodb/Ansi.h"
 #include "chronodb/ChronoDB.h"
+#include "chronodb/CommandParser.h"
 
 // Example test (pattern only) — copy-everything = sum of live keys over versions.
 TEST(hand_computed_ratio) {
@@ -30,4 +35,19 @@ TEST(rollback_counts_for_copy_everything_but_allocates_nothing) {
     CHECK_EQ(db.stats().nodesAllocated, nodes);
 }
 
-// TODO(T-21): the visual memory meter output (golden text, COLOR OFF)
+TEST(meter_golden) {
+    ChronoDB db;
+    Ansi ansi(false);
+    CommandParser parser(db, ansi);
+    std::ostringstream ignored, out;
+    parser.execute("SET a 1", ignored);
+    parser.execute("SET b 2", ignored);
+    parser.execute("ROLLBACK v1", ignored);
+    parser.execute("STATS", out);
+    // path copying: 1 + 2 = 3 nodes; copy-everything: 1 + 2 + 1 = 4 nodes.
+    CHECK_EQ(out.str(), std::string(
+        "versions 4 | live keys 1\n"
+        "path copying     #######################                 3 nodes\n"
+        "copy-everything  ##############################          4 nodes  (1.3x the memory of path copying)\n"
+        "hash table 1 keys | 8 buckets | load 0.12 | longest chain 1\n"));
+}
