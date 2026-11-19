@@ -1,0 +1,18 @@
+# Build output
+build/
+build-*/
+*.exe
+*.o
+*.obj
+*.pdb
+
+# Tooling caches
+.cache/
+compile_commands.json
+
+# OS junk
+.DS_Store
+Thumbs.db
+
+# VS Code logs (shared configs in .vscode/ ARE committed)
+.vscode/*.log

@@ -1,0 +1,30 @@
+# 07 — Glossary — ChronoDB
+
+- **Acceptance criteria (AC)** — checkable conditions that show a requirement is met (PRD §15).
+- **Arena / NodePool** — an allocator that owns every node and frees all of them at once in its destructor.
+- **AVL tree** — a binary search tree where the heights of the two subtrees of every node differ by at most 1; height ≤ ~1.44·log₂(n+2).
+- **Balance factor** — height(left) − height(right); must be −1, 0 or 1 in an AVL tree.
+- **BLAME** — report of who last changed a key, in which version, when, and why.
+- **Chaining (separate chaining)** — hash collision handling where each bucket holds a linked list of entries.
+- **Change log** — per-key list of (version, value, deleted) events used by HISTORY and BLAME.
+- **Copy-everything** — naive versioning that copies the whole database on each change: O(n) per update.
+- **DIFF** — the list of keys added, removed, or changed between two versions.
+- **FNV-1a** — a simple, fast non-cryptographic string hash (XOR the byte, then multiply by the FNV prime).
+- **Head** — the latest version.
+- **Immutable node** — a node that is never modified after it is created.
+- **Integration test** — a test of several modules working together (through `ChronoDB`).
+- **End-to-end test** — a test of a full user workflow (through the CLI).
+- **Load factor** — entries ÷ buckets in a hash table; we resize when it exceeds 0.75.
+- **Non-functional requirement (NFR)** — a quality or constraint (performance, memory, portability).
+- **Path copying** — on update, copy only the nodes on the root-to-change path; share everything else.
+- **Persistent data structure** — a structure where every old version stays available after updates.
+- **PRD** — Product Requirements Document: what and why.
+- **Reference counting** — each node counts how many pointers refer to it; freed when the count reaches 0.
+- **ROLLBACK** — creates a new head version whose root equals an older version's root; nothing is erased.
+- **Rotation (LL, RR, LR, RL)** — AVL rebalancing steps; in a persistent tree they create new nodes.
+- **Structural sharing** — different versions pointing at the same unchanged subtrees.
+- **Tombstone** — a node marked "deleted" instead of being removed from the tree.
+- **Transaction** — a group of changes applied all together (COMMIT) or not at all (ABORT); atomicity.
+- **TRD** — Technical Requirements Document: how.
+- **Unit test** — a test of one component in isolation.
+- **Version** — a numbered snapshot: a root pointer plus author, message and timestamp. v0 is empty.
