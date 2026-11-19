@@ -1,6 +1,6 @@
 #pragma once
 // PointerSet — set of node pointers using open addressing + linear probing (contrast with HashTable's chaining).
-// Owner: Hamza (T-15). Contract: TRD §5.4. Used by TREE --compare, EXPORT and VERIFY ALL.
+// Task T-15. Contract: TRD §5.4. Used by TREE --compare, EXPORT and VERIFY ALL.
 
 #include <cstddef>
 
@@ -28,5 +28,12 @@ public:
     void clear();
 
 private:
-    // TODO(Hamza, T-15): slot array, capacity, count, and a pointer-mixing hash (low address bits are often 0).
+    /// Slot index for p: the address bits are mixed first, because aligned addresses end in zero bits. O(1).
+    std::size_t slotOf(const void* p) const;
+    /// Doubles the capacity and re-inserts every pointer. O(capacity).
+    void grow();
+
+    const void** slots = nullptr;   // nullptr = empty slot (so nullptr itself is never stored)
+    std::size_t capacity = 0;       // always a power of two
+    std::size_t count = 0;
 };
