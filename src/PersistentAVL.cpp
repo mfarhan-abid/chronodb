@@ -121,6 +121,29 @@ const AVLNode* deleteRec(NodePool& pool, const AVLNode* n, const std::string& ke
     return pool.make(n->key, "", true, n->left, n->right, bornIn);
 }
 
+// In-order walk that skips whole subtrees outside [lo, hi]: go left only if keys smaller than n->key can still be
+// >= lo, go right only if larger keys can still be <= hi. Visits O(log n + k) nodes (+ tombstones in the range).
+void rangeRec(const AVLNode* n, const std::string& lo, const std::string& hi, DynamicArray<KeyValue>& out) {
+    if (n == nullptr) return;
+    if (lo < n->key) rangeRec(n->left, lo, hi, out);
+    if (!(n->key < lo) && !(hi < n->key) && !n->deleted) out.push_back(KeyValue{n->key, n->value});
+    if (n->key < hi) rangeRec(n->right, lo, hi, out);
+}
+
+bool startsWith(const std::string& s, const std::string& p) {
+    return s.compare(0, p.size(), p) == 0;
+}
+
+// Keys with a given prefix form one contiguous block in sorted order, starting at the prefix itself.
+// Left subtree can hold matches only if n->key > prefix; right subtree only if n->key < prefix or n->key matches.
+void prefixRec(const AVLNode* n, const std::string& p, DynamicArray<KeyValue>& out) {
+    if (n == nullptr) return;
+    const bool match = startsWith(n->key, p);
+    if (p < n->key) prefixRec(n->left, p, out);
+    if (match && !n->deleted) out.push_back(KeyValue{n->key, n->value});
+    if (match || n->key < p) prefixRec(n->right, p, out);
+}
+
 }  // namespace
 
 const AVLNode* insert(NodePool& pool, const AVLNode* root, const std::string& key, const std::string& val,
@@ -161,19 +184,17 @@ bool get(const AVLNode* root, const std::string& key, std::string& out) {
 }
 
 void range(const AVLNode* root, const std::string& lo, const std::string& hi, DynamicArray<KeyValue>& out) {
-    // TODO(T-07): in-order traversal with pruning on both sides; skip tombstones; nothing if lo > hi (FR-05).
-    (void)root; (void)lo; (void)hi; (void)out;
+    if (hi < lo) return;                                         // lo > hi: empty result, not an error (PRD §14)
+    rangeRec(root, lo, hi, out);
 }
 
 void prefix(const AVLNode* root, const std::string& prefix, DynamicArray<KeyValue>& out) {
-    // TODO(T-07): like range, pruning subtrees that cannot start with prefix (FR-23).
-    (void)root; (void)prefix; (void)out;
+    prefixRec(root, prefix, out);
 }
 
 std::size_t liveCount(const AVLNode* root) {
-    // TODO(T-07): count non-tombstone nodes (used in tests; STATS keeps a counter instead).
-    (void)root;
-    return 0;
+    if (root == nullptr) return 0;
+    return (root->deleted ? 0 : 1) + liveCount(root->left) + liveCount(root->right);
 }
 
 int height(const AVLNode* n) {
