@@ -1,7 +1,8 @@
 #pragma once
 // ChangeLog — per-key list of change events, used by HISTORY and BLAME (D-09).
-// Owner: Shivam (T-13). Contract: TRD §5.6.
+// Task T-13. Contract: TRD §5.6.
 
+#include <cstddef>
 #include <string>
 
 #include "chronodb/DynamicArray.h"
@@ -34,5 +35,20 @@ public:
     bool last(const std::string& key, ChangeEvent& out) const;
 
 private:
-    // TODO(Shivam, T-13): key -> event list storage (a HashTable-like structure of DynamicArray<ChangeEvent>).
+    // Its own small chained hash map: key -> list of events. (HashTable maps string -> string only, so it cannot
+    // hold an event list; the hashing and resizing follow the same design, D-10.)
+    struct Entry {
+        std::string key;
+        DynamicArray<ChangeEvent> events;   // oldest first
+        Entry* next;
+    };
+
+    /// The entry for key, or nullptr. O(1) average.
+    Entry* find(const std::string& key) const;
+    /// Doubles the bucket count and re-links every entry. O(buckets + keys).
+    void grow();
+
+    Entry** buckets = nullptr;
+    std::size_t nBuckets = 0;
+    std::size_t nKeys = 0;
 };
