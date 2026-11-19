@@ -1,11 +1,38 @@
-// Persistent AVL tests — owner: Hamza (T-05, T-06). AC-01, AC-04 (05_Testing §2).
+// Persistent AVL tests — tasks T-04 (NodePool), T-05, T-06. AC-01, AC-04 (05_Testing §2).
 #include <string>
 
 #include "TestFramework.h"
+#include "chronodb/Merkle.h"
 #include "chronodb/NodePool.h"
 #include "chronodb/PersistentAVL.h"
 
-// Example test (pattern only) — AC-01.
+// ---------- T-04: NodePool + AVLNode ----------
+
+TEST(pool_leaf_and_parent) {
+    NodePool pool;
+    CHECK_EQ(pool.allocated(), 0u);
+    const AVLNode* leaf = pool.make("b", "2", false, nullptr, nullptr, 1);
+    CHECK_EQ(leaf->height, 1);
+    CHECK_EQ(leaf->bornIn, 1);
+    CHECK_EQ(leaf->hash, merkle::nodeHash("b", "2", false, 0, 0));
+    const AVLNode* parent = pool.make("c", "3", false, leaf, nullptr, 2);
+    CHECK_EQ(parent->height, 2);
+    CHECK(parent->left == leaf);
+    CHECK_EQ(parent->hash, merkle::nodeHash("c", "3", false, leaf->hash, 0));
+    CHECK_EQ(pool.allocated(), 2u);
+}
+
+TEST(pool_counts_many) {
+    NodePool pool;
+    const AVLNode* chain = nullptr;
+    for (int i = 0; i < 10000; ++i) chain = pool.make("k", "v", false, nullptr, chain, i);
+    CHECK_EQ(pool.allocated(), 10000u);
+    CHECK_EQ(chain->height, 10000);     // a deliberately unbalanced chain: the pool does not care about shape
+    // The destructor frees all 10,000 nodes; the leak check (06_Deployment §4) proves it.
+}
+
+// ---------- T-05: insert + get ----------
+
 TEST(set_get) {
     SKIP("enable when T-05 is done");
     NodePool pool;
@@ -14,8 +41,3 @@ TEST(set_get) {
     CHECK(pavl::get(v1, "a", out));
     CHECK_EQ(out, std::string("1"));
 }
-
-// TODO(Hamza, T-05/T-06): write these yourself:
-//   update / all_four_rotations (1,2,3 -> RR; 3,2,1 -> LL; 3,1,2 -> LR; 1,3,2 -> RL)
-//   height_within_avl_bound (sorted inserts 1..1000) / delete_hides / delete_keeps_history / delete_then_readd
-//   very_long_key_10000_chars

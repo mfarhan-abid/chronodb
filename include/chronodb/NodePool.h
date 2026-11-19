@@ -1,11 +1,15 @@
 #pragma once
 // NodePool — arena that owns every AVLNode ever created (D-03, TRD §7).
-// Owner: Hamza (T-04). Contract: TRD §5.2.
+// Task T-04. Contract: TRD §5.2.
+//
+// Why an arena: versions share nodes, so no node owns its children and no single version can free them.
+// The pool records every node it makes and deletes all of them exactly once, in its destructor.
 
 #include <cstddef>
 #include <string>
 
 #include "chronodb/AVLNode.h"
+#include "chronodb/DynamicArray.h"
 
 class NodePool {
 public:
@@ -26,6 +30,5 @@ public:
     std::size_t allocated() const;
 
 private:
-    // TODO(Hamza, T-04): remember every node you make so the destructor can free it
-    // (e.g. our DynamicArray<const AVLNode*>), plus a counter for allocated().
+    DynamicArray<const AVLNode*> nodes;   // every node ever made, in creation order
 };

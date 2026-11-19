@@ -1,22 +1,30 @@
 #include "chronodb/NodePool.h"
 
-NodePool::NodePool() {
-    // TODO(Hamza, T-04): initialise your node list and counter (TRD §5.2).
-}
+#include "chronodb/Merkle.h"
+
+// Task T-04 (D-03).
+
+NodePool::NodePool() = default;
 
 NodePool::~NodePool() {
-    // TODO(Hamza, T-04): delete every node this pool ever made (D-03 arena, TRD §7). Leak check: AC-12.
+    // Each node is deleted exactly once: nodes never delete each other, only the pool does.
+    for (std::size_t i = 0; i < nodes.size(); ++i) delete nodes[i];
 }
 
 const AVLNode* NodePool::make(const std::string& k, const std::string& v, bool deleted,
                               const AVLNode* l, const AVLNode* r, int bornIn) {
-    // TODO(Hamza, T-04): allocate a node with height = 1 + max(height(l), height(r)) and
-    // hash = merkle::nodeHash(k, v, deleted, hash of l or 0, hash of r or 0); remember it; count it. Remove the placeholder.
-    (void)k; (void)v; (void)deleted; (void)l; (void)r; (void)bornIn;
-    return nullptr;
+    const int lh = l ? l->height : 0;
+    const int rh = r ? r->height : 0;
+    const int height = 1 + (lh > rh ? lh : rh);                     // leaf = 1, empty = 0
+    const std::uint64_t hash = merkle::nodeHash(k, v, deleted, l ? l->hash : 0, r ? r->hash : 0);
+
+    // Reserve the slot first, so if growing the list fails, no node is left unowned.
+    nodes.push_back(nullptr);
+    const AVLNode* node = new AVLNode{k, v, deleted, l, r, height, bornIn, hash};
+    nodes.back() = node;
+    return node;
 }
 
 std::size_t NodePool::allocated() const {
-    // TODO(Hamza, T-04): return how many nodes make() has created.
-    return 0;
+    return nodes.size();
 }
