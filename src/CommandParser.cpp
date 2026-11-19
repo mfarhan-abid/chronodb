@@ -172,8 +172,8 @@ std::string badRef(const std::string& s) {
 }
 
 std::string formatTime(long long t) {
-    const std::string s = Clock::format(t);
-    return s.empty() ? std::string("----------------") : s;
+    if (t == 0) return "----------------";   // v0 (the empty database) has no real time
+    return Clock::format(t);
 }
 
 // Tags pointing at version v, comma separated (tags table maps name -> version as text).

@@ -1,6 +1,6 @@
 #pragma once
 // VersionTable — versions v0..vH: root pointer, metadata, Merkle seal; binary search by time.
-// Owner: Shivam (T-08; forgeRootForDemo T-26). Contract: TRD §5.5.
+// Task T-08 (forgeRootForDemo is used by T-26). Contract: TRD §5.5.
 
 #include <cstddef>
 #include <cstdint>
@@ -52,5 +52,5 @@ public:
 #endif
 
 private:
-    // TODO(Shivam, T-08): storage for the versions, e.g. our DynamicArray<VersionInfo>.
+    DynamicArray<VersionInfo> versions;   // index = version number; v0 is always present
 };
