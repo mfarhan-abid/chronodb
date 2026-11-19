@@ -86,7 +86,7 @@ After installing **Claude Code**, click its icon (spark) in the sidebar and sign
 3. VS Code → **File → Open Folder… → `final dsa project`** (open this folder itself, not `dsa`), and click "Trust".
 4. Open the Claude Code panel. Open `PROMPT_FOR_CLAUDE_CODE.md`, copy the prompt inside the box, paste it into Claude Code, send.
 5. Claude Code works in phases and **stops after each phase** for your "continue". Approve the commands it asks to run (git, gh, cmake). At the end you will have:
-   - a private GitHub repo `chronodb` with all docs and the scaffold pushed,
+   - a private GitHub repo (ours: `DSA-FINAL-PROJECT-CHRONODB`) with all docs and the scaffold pushed,
    - a build that compiles and a test run that passes (stubs),
    - one GitHub Issue per task T-00…T-17.
 6. On GitHub: repo → **Settings → Collaborators → Add people** → add Shivam and Farhan (they must accept the email invite).
@@ -94,7 +94,7 @@ After installing **Claude Code**, click its icon (spark) in the sidebar and sign
 ## Part C — The other two members
 ```
 cd "path/to/dsa"
-gh repo clone <owner-username>/chronodb "final dsa project"
+gh repo clone mfarhanabid21987-cyber/DSA-FINAL-PROJECT-CHRONODB "final dsa project"
 ```
 Then *File → Open Folder → `final dsa project`* in VS Code, let CMake Tools configure (pick the GCC/Clang kit when asked), and press **Build**, then **Run CTest** in the status bar. Claude Code picks up `CLAUDE.md` automatically — just say "Hi, I'm Shivam, working on T-01".
 

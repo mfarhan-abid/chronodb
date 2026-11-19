@@ -1,0 +1,39 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Debug chronodb (CLI)",
+      "type": "cppdbg",
+      "request": "launch",
+      "program": "${workspaceFolder}/build/chronodb",
+      "args": [],
+      "cwd": "${workspaceFolder}",
+      "stopAtEntry": false,
+      "externalConsole": false,
+      "osx": { "MIMode": "lldb" },
+      "linux": { "MIMode": "gdb" },
+      "windows": {
+        "program": "${workspaceFolder}/build/chronodb.exe",
+        "MIMode": "gdb",
+        "miDebuggerPath": "C:/msys64/ucrt64/bin/gdb.exe"
+      }
+    },
+    {
+      "name": "Debug chronodb_tests",
+      "type": "cppdbg",
+      "request": "launch",
+      "program": "${workspaceFolder}/build/chronodb_tests",
+      "args": [],
+      "cwd": "${workspaceFolder}",
+      "stopAtEntry": false,
+      "externalConsole": false,
+      "osx": { "MIMode": "lldb" },
+      "linux": { "MIMode": "gdb" },
+      "windows": {
+        "program": "${workspaceFolder}/build/chronodb_tests.exe",
+        "MIMode": "gdb",
+        "miDebuggerPath": "C:/msys64/ucrt64/bin/gdb.exe"
+      }
+    }
+  ]
+}

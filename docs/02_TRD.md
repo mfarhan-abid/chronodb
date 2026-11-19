@@ -58,8 +58,8 @@ final dsa project/                (git repo "chronodb")
 ├─ CLAUDE.md                      mentor rules (auto-loaded by Claude Code)
 ├─ README.md                      build/run instructions, member-module table
 ├─ CMakeLists.txt
-├─ .gitignore                     build/, *.exe, .vscode/settings.json, .DS_Store
-├─ .vscode/                       tasks.json, launch.json (shared), extensions.json
+├─ .gitignore                     build/, *.exe, .DS_Store (.vscode/settings.json IS committed: no personal paths)
+├─ .vscode/                       settings.json, launch.json, extensions.json (shared)
 ├─ docs/                          00..07, PROPOSAL.md, MENTOR_BRIEF.md
 ├─ include/chronodb/
 │   ├─ DynamicArray.h             template, header-only
@@ -126,6 +126,7 @@ public:
 
 ### 5.3 PersistentAVL (free functions; nothing here owns memory)
 ```cpp
+struct KeyValue { std::string key, value; };   // added at T-00 (was used but never defined)
 namespace pavl {
 const AVLNode* insert(NodePool&, const AVLNode* root, const std::string& key, const std::string& val);
 const AVLNode* markDeleted(NodePool&, const AVLNode* root, const std::string& key, bool& found); // Plan A
@@ -211,8 +212,11 @@ public:
     Status blame(const std::string& k, ChangeEvent& ev, VersionInfo& info) const;
     void   setAuthor(const std::string& a);
     int    head() const;  size_t nodeCount() const;
+    const VersionInfo& versionInfo(int v) const;   // added at T-00: needed by LOG (FR-12)
+    size_t keyCount() const;                       // added at T-00: needed by STATS (FR-14)
 };
-class CommandParser { public: explicit CommandParser(ChronoDB&); bool execute(const std::string& line, std::ostream& out); }; // false on EXIT
+class CommandParser { public: explicit CommandParser(ChronoDB&); bool execute(const std::string& line, std::ostream& out); // false on EXIT
+                      std::string prompt() const; };   // added at T-00: "chronodb[vN]> " / "chronodb[vN*]> " (PRD §11)
 ```
 CLI syntax: `SET k v`, `GET k [@vN]`, `DEL k`, `RANGE lo hi [@vN]`, `DIFF vA vB`, `ROLLBACK vN`, `BEGIN`, `COMMIT ["message"]`, `ABORT`, `HISTORY k`, `BLAME k`, `AUTHOR name`, `LOG`, `STATS`, `RUN file`, `HELP`, `EXIT`. Commands are case-insensitive; keys and values are case-sensitive; double quotes allow spaces in values/messages.
 

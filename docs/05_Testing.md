@@ -12,6 +12,8 @@ Tests use our own `tests/TestFramework.h` (CHECK / CHECK_EQ / TEST macros) and r
 ## 2. Mapping to acceptance criteria
 | AC | Test file | Test names (suggested) | Owner |
 |---|---|---|---|
+| T-01 | test_dynamic_array.cpp | push_back_then_index, million_push_backs, copy_then_modify_copy | Shivam |
+| T-02 | test_stack.cpp | lifo_order, push_pop_until_empty | Farhan |
 | AC-01 | test_avl.cpp | set_then_get, update_overwrites_in_new_version | Hamza |
 | AC-02 | test_persistence.cpp | old_version_reads_old_value, v0_is_empty | Hamza |
 | AC-03 | test_persistence.cpp | old_versions_unchanged_after_100k_updates | Hamza (most important test) |
