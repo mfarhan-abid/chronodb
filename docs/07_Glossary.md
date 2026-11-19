@@ -28,3 +28,18 @@
 - **TRD** — Technical Requirements Document: how.
 - **Unit test** — a test of one component in isolation.
 - **Version** — a numbered snapshot: a root pointer plus author, message and timestamp. v0 is empty.
+- **ANSI escape codes** — special character sequences that colour terminal text (e.g. `\x1b[32m` = green).
+- **bornIn** — the version number stored in a node when it was created; used by TRACE and TREE.
+- **DAG (directed acyclic graph)** — what two versions look like together: shared nodes have two parents.
+- **DOT / Graphviz** — a text format for graphs and the tool that draws it.
+- **Edit distance (Levenshtein)** — the minimum number of single-character insertions, deletions and substitutions turning one word into another; computed with dynamic programming.
+- **Golden test** — a test that compares program output with stored expected text.
+- **Hash chain / seal** — each version's seal hashes the previous seal, so changing the past breaks every later seal.
+- **Merkle hash** — a node's hash computed from its own data and its children's hashes; equal hashes mean (almost certainly) equal subtrees.
+- **Observer (TraceSink)** — an object the core notifies about events without knowing what it does with them.
+- **Open addressing / linear probing** — hash collision handling where an entry goes to the next free slot in the same array.
+- **Simulated clock** — a fixed, controllable time used for demos and repeatable tests.
+- **Tag** — a human name for a version, like `marks-entered`.
+- **Tamper-evident** — changes can be detected, though not necessarily prevented.
+- **Time query** — reading the database "as of" a clock time, found by binary search over version timestamps.
+- **Undo/redo stacks** — two stacks of version ids that move the head backward and forward.

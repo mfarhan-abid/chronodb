@@ -1,0 +1,73 @@
+#SCENE 1 · The class
+#SAY ChronoDB never overwrites. Every change is a new version. Let's enter some marks.
+CLOCK "2026-11-20 09:00"
+COLOR ON
+AUTHOR clerk_ali
+SET 25k-0801:DS 78
+SET 25k-0580:DS 91
+SET 25k-0799:DS 66
+SET 25k-0612:DS 84
+SET 25k-0455:DS 59
+SET 25k-0733:DS 72
+SET 25k-0901:DS 88
+SET 99k-0000:DS 50
+TAG v8 marks-entered
+TREE
+#PAUSE
+#SCENE 2 · Under the hood: path copying
+#SAY Watch one update. Only the path from the root is copied; everything else is shared.
+TRACE ON
+SET 25k-0350:DS 61
+TRACE OFF
+TREE @v9 --compare v8
+#SAY Green nodes are new in v9. Grey nodes are the same memory as v8.
+#PAUSE
+#SCENE 3 · A proper correction, as a transaction
+AUTHOR prof_khan
+BEGIN
+SET 25k-0455:DS 64
+SET 99k-0000:DS 0
+COMMIT "Re-checked 25k-0455; zeroed test record"
+BEGIN
+SET 25k-0801:DS 100
+ABORT
+#SAY The aborted change left no trace: the head did not move.
+LOG
+#PAUSE
+#SCENE 4 · The incident
+CLOCK "2026-11-20 23:47"
+AUTHOR night_user
+SET 25k-0799:DS 96
+#SAY Late at night, someone changed a mark from 66 to 96 with the message "fix typo"... or did they?
+#PAUSE
+#SCENE 5 · The investigation
+DIFF @marks-entered @head
+HISTORY 25k-0799:DS
+BLAME 25k-0799:DS
+GET 25k-0799:DS @"2026-11-20 18:00"
+#SAY The time query used binary search over version timestamps.
+KEYS 25k-07*
+#PAUSE
+#SCENE 6 · The proof: tamper-evident history
+VERIFY ALL
+TAMPER 25k-0580:DS 40 @v3
+VERIFY ALL
+#SAY Each version is sealed with a hash chain over Merkle tree hashes. A forged past cannot hide.
+#PAUSE
+#SCENE 7 · The fix
+AUTHOR prof_khan
+UNDO
+GET 25k-0799:DS
+REDO
+UNDO
+TREE @head --compare v10
+#SAY Undo made zero new nodes: it is a pointer move, O(1).
+#PAUSE
+#SCENE 8 · The numbers
+STATS
+HASHVIZ
+PLAY v1 v9 400
+EXPORT v8 v9 exports/sharing.html
+#SAY Open exports/sharing.html: two versions, one shared tree.
+HISTRY 25k-0799:DS
+#SAY ...and it even forgives typos. Thank you!

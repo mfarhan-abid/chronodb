@@ -30,15 +30,20 @@ public:
         return *this;
     }
 
-    /// Appends x; doubles capacity when full. Amortised O(1) (TRD §5.1).
+    /// Appends x; doubles capacity when full. Amortised O(1).
     void push_back(const T& x) {
         // TODO(Shivam, T-01): grow by doubling when size == capacity, then store x at the end.
         (void)x;
     }
 
+    /// Removes the last element (precondition: !empty()). O(1).
+    void pop_back() {
+        // TODO(Shivam, T-01): shrink size by one; assert(!empty()) in Debug.
+    }
+
     /// Element i (precondition: i < size()). O(1).
     T& operator[](std::size_t i) {
-        // TODO(Shivam, T-01): return the stored element; assert(i < size) in Debug. Remove the placeholder.
+        // TODO(Shivam, T-01): return the stored element; assert(i < size). Remove the placeholder.
         (void)i;
         static T placeholder{};
         return placeholder;
@@ -49,6 +54,13 @@ public:
         // TODO(Shivam, T-01): same as the non-const version. Remove the placeholder.
         (void)i;
         static const T placeholder{};
+        return placeholder;
+    }
+
+    /// Last element (precondition: !empty()). O(1).
+    T& back() {
+        // TODO(Shivam, T-01): return the last element. Remove the placeholder.
+        static T placeholder{};
         return placeholder;
     }
 
@@ -64,7 +76,7 @@ public:
         return true;
     }
 
-    /// Removes all elements (you decide whether capacity is kept; document it). O(n).
+    /// Removes all elements (document whether capacity is kept). O(n).
     void clear() {
         // TODO(Shivam, T-01): reset the array to empty.
     }

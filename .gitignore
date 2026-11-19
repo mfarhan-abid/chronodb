@@ -1,10 +1,15 @@
 # Build output
 build/
 build-*/
+out/
 *.exe
 *.o
 *.obj
 *.pdb
+
+# EXPORT output (keep the folder)
+exports/*
+!exports/.gitkeep
 
 # Tooling caches
 .cache/

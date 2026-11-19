@@ -1,4 +1,4 @@
-// HashTable tests — owner: Shivam (T-08). AC-11 (05_Testing §2).
+// HashTable tests — owner: Shivam (T-09). AC-11 (05_Testing §2).
 #include <string>
 
 #include "TestFramework.h"
@@ -6,7 +6,7 @@
 
 // Example test (pattern only) — every key survives resizing.
 TEST(resize_keeps_all) {
-    SKIP("enable when T-08 is done");
+    SKIP("enable when T-09 is done");
     HashTable h;
     for (int i = 0; i < 1000; ++i) h.put("key" + std::to_string(i), std::to_string(i));
     CHECK_EQ(h.size(), 1000u);
@@ -18,8 +18,6 @@ TEST(resize_keeps_all) {
     }
 }
 
-// TODO(Shivam, T-08): write these yourself:
-//   hash_matches_tree_random_100k   (AC-11: through ChronoDB, after every command, fixed seed)
-//   collisions_still_correct        (force collisions, e.g. a tiny bucket count or a test-only hash)
-//   erase_then_get_fails
-//   put_overwrites_existing
+// TODO(Shivam, T-09): write these yourself:
+//   random_100k_hash_equals_tree (AC-11, through ChronoDB, incl. ROLLBACK/UNDO/REDO, fixed seed)
+//   forced_collisions / erase_then_get_fails / put_overwrites / longest_chain_matches_chain_lengths

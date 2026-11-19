@@ -1,8 +1,9 @@
 #include "chronodb/Diff.h"
 
-void diff(const AVLNode* a, const AVLNode* b, DynamicArray<Change>& out) {
-    // TODO(Farhan, T-10): two in-order iterators driven by our Stack<const AVLNode*>, merged by key;
-    // when both are about to descend into the SAME pointer, skip that subtree; tombstones = absent
-    // (TRD §5.6). Count nodes visited in a test to back the complexity claim (O(n) worst case).
+void diff(const AVLNode* a, const AVLNode* b, DynamicArray<Change>& out, DiffStats& stats) {
+    // TODO(Farhan, T-10): two in-order iterators on our Stack<const AVLNode*>, merged by key; when both are about
+    // to enter the same pointer (or, D-12, equal Merkle hash AND equal key range) skip that subtree; tombstones
+    // = absent; count visited/skipped in stats (TRD §5.7). Worst case O(n): the stats line must show it.
     (void)a; (void)b; (void)out;
+    stats = DiffStats{0, 0, 0, 0, 0};
 }

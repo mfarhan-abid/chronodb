@@ -1,57 +1,66 @@
-# 05 — Testing Plan — ChronoDB
+# 05 — Testing Plan — ChronoDB (v2)
 
-Tests use our own `tests/TestFramework.h` (CHECK / CHECK_EQ / TEST macros) and run through CTest. Claude Code may write the framework and one example test per file; the module owner writes the rest and Claude Code reviews them.
+Tests use our own `tests/TestFramework.h` (TEST / CHECK / CHECK_EQ / SKIP) and run through CTest. Claude Code writes the framework and one example test per file; the module owner writes the rest and Claude Code reviews them.
 
 ## 1. Levels
-- **Unit**: each structure alone (DynamicArray, Stack, NodePool, AVL, HashTable, VersionTable, ChangeLog, Diff).
-- **Integration**: through the `ChronoDB` facade (hash and tree consistency, transactions, rollback).
-- **End-to-end**: through `CommandParser` with `std::istringstream`/`std::ostringstream`, comparing printed output; plus `RUN demo/student_marks.txt`.
+- **Unit**: each structure alone.
+- **Integration**: through the `ChronoDB` facade (hash = head, seals, transactions, undo/redo, rollback).
+- **End-to-end / golden text**: through `CommandParser` with `std::istringstream`/`std::ostringstream`, **COLOR OFF and CLOCK fixed**, comparing the exact output with expected text stored in the test. Used for TREE, TRACE, DIFF, HISTORY, LOG, errors.
 - **Performance**: `bench/benchmark.cpp` (Release build).
-- **Memory**: leak checker on `chronodb_tests` and on a demo run.
+- **Memory**: leak checker on `chronodb_tests` and on `RUN demo/story.txt`.
+- **Demo smoke test**: a test that runs `demo/story.txt` without pauses and checks it finishes without any `✖`/`ERR` except the expected ones (the TAMPER → VERIFY failure and the `HISTRY` typo).
 
 ## 2. Mapping to acceptance criteria
-| AC | Test file | Test names (suggested) | Owner |
+| AC | Test file | Suggested tests | Owner |
 |---|---|---|---|
-| T-01 | test_dynamic_array.cpp | push_back_then_index, million_push_backs, copy_then_modify_copy | Shivam |
-| T-02 | test_stack.cpp | lifo_order, push_pop_until_empty | Farhan |
-| AC-01 | test_avl.cpp | set_then_get, update_overwrites_in_new_version | Hamza |
-| AC-02 | test_persistence.cpp | old_version_reads_old_value, v0_is_empty | Hamza |
-| AC-03 | test_persistence.cpp | old_versions_unchanged_after_100k_updates | Hamza (most important test) |
-| AC-04 | test_avl.cpp | delete_then_get_nil, delete_keeps_history, delete_then_readd | Hamza |
-| AC-05 | test_range.cpp | range_sorted, range_lo_gt_hi_empty, range_skips_tombstones, range_at_old_version | Hamza |
-| AC-06 | test_diff.cpp | diff_same_version_empty, diff_add_remove_change, diff_after_rotations, diff_after_rollback | Farhan |
-| AC-07 | test_version_table.cpp | rollback_creates_new_version, rollback_to_v0, later_versions_still_readable | Shivam |
-| AC-08 | test_transactions.cpp | commit_makes_one_version, abort_leaves_everything, nested_begin_rejected, commit_without_begin | Farhan |
-| AC-09/10 | test_history_blame.cpp | history_in_order, history_includes_delete_and_rollback, blame_last_change | Shivam |
-| AC-11 | test_hash_table.cpp | hash_matches_tree_random_100k, collisions_still_correct, resize_keeps_all | Shivam |
-| AC-12 | (leak tool) | see 06_Deployment.md §4 | All |
-| AC-13 | test_cli.cpp | one test per PRD §14 row | Farhan |
-| AC-14 | manual | timed demo rehearsal | All |
+| AC-01, AC-04 | test_avl.cpp | set_get, update, all_four_rotations, delete_hides, delete_keeps_history, delete_then_readd | Hamza |
+| AC-02, AC-03 | test_persistence.cpp | old_version_reads_old_value, v0_empty, **old_versions_unchanged_after_100k_updates (+ VERIFY ALL)** | Hamza |
+| AC-05, AC-23 | test_range.cpp | range_sorted_inclusive, lo_gt_hi_empty, skips_tombstones, range_old_version, keys_prefix, keys_empty_prefix | Hamza |
+| AC-06 | test_diff.cpp | same_version_empty, add_remove_change, different_shapes_after_rotations, after_rollback, stats_small_case | Farhan |
+| AC-07 | test_version_table.cpp | rollback_new_version_zero_nodes, rollback_v0, later_versions_readable | Shivam |
+| AC-08 | test_transactions.cpp | commit_one_version, abort_untouched, nested_rejected, commit_without_begin, order_set_a1_a2 | Farhan |
+| AC-09, AC-10 | test_history_blame.cpp | history_order, includes_delete_rollback_undo, blame_last | Shivam |
+| AC-11 | test_hash_table.cpp | random_100k_hash_equals_tree (incl. ROLLBACK/UNDO/REDO), forced_collisions, resize_keeps_all | Shivam |
+| AC-13, AC-24 | test_cli.cpp | one test per PRD §14 row; did_you_mean_cases | Farhan |
+| AC-15 | test_tree_printer.cpp | golden_7_keys, compare_counts_match_trace, empty_tree, cap_63 | Hamza |
+| AC-16 | test_trace.cpp | rr_rotation_golden, lr_rotation_golden, node_count_same_trace_on_off | Hamza |
+| AC-17 | test_export.cpp | dot_node_and_root_count, shared_nodes_once, html_written | Hamza |
+| AC-18 | test_play.cpp | frame_count, database_unchanged (delay 0) | Hamza |
+| AC-19 | test_hashviz.cpp | chain_sum_equals_size, longest_matches_stats | Shivam |
+| AC-20 | test_time_query.cpp | before_v1_error, exact_match, between_versions, after_head, clock_backwards_rejected | Shivam |
+| AC-21 | test_tags.cpp | resolve_everywhere, duplicate_rejected, force_moves | Shivam |
+| AC-22 | test_undo_redo.cpp | undo_twice_redo_once, new_change_clears_redo, one_version_each, nothing_to_undo | Farhan |
+| AC-25 | test_verify.cpp | clean_intact, tamper_detected_first_broken, earlier_seals_ok, merkle_changes_on_any_field | Shivam |
+| AC-26 | test_stats.cpp | hand_computed_ratio | Farhan |
+| — | test_dynamic_array.cpp, test_stack.cpp, test_pointer_set.cpp, test_merkle.cpp | basics, growth, deep copy, empty guards, FNV test vectors | owners |
+| AC-14 | test_demo.cpp | story_runs_without_unexpected_errors | Farhan |
+| AC-12 | leak tool | see 06_Deployment.md §4 | All |
+| AC-27 | test_branches.cpp | (stretch) | Shivam |
 
-## 3. Edge-case checklist (from the mentor brief)
-- [ ] Empty database (GET, RANGE, DIFF v0 v0, HISTORY, BLAME)
-- [ ] One element (insert, delete, range)
-- [ ] Duplicate keys (SET same key many times; same value twice)
+## 3. Edge-case checklist
+- [ ] Empty database (GET, RANGE, KEYS, DIFF v0 v0, HISTORY, BLAME, TREE, STATS, HASHVIZ, VERIFY)
+- [ ] One element (insert, delete, range, TREE)
+- [ ] Duplicate keys; SET with the same value twice
 - [ ] Delete then re-add
-- [ ] Query a nonexistent version (negative, > head, malformed `@vx`)
-- [ ] Rollback to v0
-- [ ] DIFF of a version with itself
-- [ ] Range with lo > hi
-- [ ] Very long keys (10,000 chars)
-- [ ] 100,000+ operations (random keys, fixed seed so failures repeat)
-- [ ] Old versions unchanged after new updates (snapshot every version's contents, compare after)
-- [ ] Sorted-order inserts (1, 2, 3, …) force every rotation type
-- [ ] ABORT after SET and DEL of the same key
-- [ ] Transaction containing SET a 1, SET a 2 → a = 2 after COMMIT (order matters)
+- [ ] Nonexistent version / tag / time; malformed `@vx`, `@"2026-13-40"`
+- [ ] Rollback to v0; UNDO back to v0; REDO after a new change (must fail)
+- [ ] DIFF of a version with itself; DIFF after a far rollback (stats show O(n))
+- [ ] RANGE lo > hi; KEYS with a prefix that matches nothing
+- [ ] Very long keys (10,000 chars), including in TREE (shortened) and EXPORT
+- [ ] 100,000+ operations, fixed seed
+- [ ] **Old versions unchanged after new updates** (+ VERIFY ALL)
+- [ ] Sorted inserts 1..1000 (forces rotations; height ≤ 1.44·log₂(n+2))
+- [ ] ABORT after SET and DEL of the same key; SET a 1, SET a 2 in one transaction → 2
+- [ ] Commands that must be refused inside a transaction (ROLLBACK, UNDO, REDO, TAG)
+- [ ] TRACE on/off gives identical trees and node counts
+- [ ] COLOR OFF output has no escape characters (`\x1b`)
 
-## 4. How the persistence test should work (idea, not code)
-Build versions with a fixed random seed. For a sample of versions, record the full in-order contents (via RANGE over all keys) into a plain array of strings. Continue applying 100,000 updates. Re-read each recorded version and compare entry by entry. Any difference means a shared node was mutated.
+## 4. Persistence test idea (not code)
+Fixed seed. While building versions, record a sample of versions' full contents (RANGE over everything) into plain arrays. Apply 100,000 more random SET/DEL/ROLLBACK/UNDO. Re-read each recorded version and compare entry by entry, then run VERIFY ALL. Any difference means a shared node was mutated.
 
 ## 5. Before marking a task complete
-- `ctest --output-on-failure` all green in Debug.
-- Leak check on the test binary for memory-owning modules.
-- Record in the PR: tests added, results, known limitations.
+`ctest --output-on-failure` green (Debug) · leak check for memory-owning modules · PR lists the tests added, the results and any limitations.
 
-## 6. Test log (fill in)
-| Date | Commit | ctest result | Leak check | Notes |
+## 6. Test log
+| Date | Commit | ctest | Leak check | Notes |
 |---|---|---|---|---|

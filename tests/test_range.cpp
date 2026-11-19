@@ -1,22 +1,19 @@
-// Range query tests — owner: Hamza (T-06). AC-05 (05_Testing §2).
+// RANGE and KEYS tests — owner: Hamza (T-07). AC-05, AC-23 (05_Testing §2).
 #include "TestFramework.h"
 #include "chronodb/NodePool.h"
 #include "chronodb/PersistentAVL.h"
 
 // Example test (pattern only) — AC-05.
-TEST(range_lo_gt_hi_empty) {
-    SKIP("enable when T-06 is done");
+TEST(lo_gt_hi_empty) {
+    SKIP("enable when T-05 and T-07 are done");
     NodePool pool;
-    const AVLNode* root = pavl::insert(pool, nullptr, "b", "2");
-    root = pavl::insert(pool, root, "a", "1");
+    const AVLNode* root = pavl::insert(pool, nullptr, "b", "2", 1);
+    root = pavl::insert(pool, root, "a", "1", 2);
     DynamicArray<KeyValue> out;
     pavl::range(root, "z", "a", out);
     CHECK_EQ(out.size(), 0u);
 }
 
-// TODO(Hamza, T-06): write these yourself:
-//   range_sorted                  (AC-05)
-//   range_skips_tombstones        (AC-05)
-//   range_at_old_version          (AC-05)
-//   range_on_empty_tree
-//   range_nodes_visited_near_log_n_plus_k   (T-06 done-when: count visited nodes)
+// TODO(Hamza, T-07): write these yourself:
+//   range_sorted_inclusive / skips_tombstones / range_old_version / keys_prefix (AC-23) / keys_empty_prefix
+//   keys_prefix_matches_nothing / nodes_visited_near_log_n_plus_k

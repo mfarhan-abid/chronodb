@@ -1,7 +1,8 @@
 #pragma once
 // TransactionManager — BEGIN / COMMIT / ABORT using our own Stack of staged operations.
-// Owner: Farhan (T-09). Contract: TRD §5.7. D-06: one COMMIT = one version; no nesting.
+// Owner: Farhan (T-11). Contract: TRD §5.8. D-06: one COMMIT = one version; no nesting.
 
+#include <cstddef>
 #include <string>
 
 #include "chronodb/DynamicArray.h"
@@ -20,16 +21,19 @@ public:
     /// True while a transaction is open. O(1).
     bool isOpen() const;
 
-    /// Stages one SET/DEL for the open transaction. Amortised O(1).
+    /// Number of staged operations (smart prompt). O(1).
+    std::size_t staged() const;
+
+    /// Stages one SET/DEL. Amortised O(1).
     void stage(const StagedOp& op);
 
-    /// Moves all staged ops to outInOrder in the order they were staged, empties the stack, closes the transaction. O(m).
+    /// Moves all staged ops to outInOrder in staging order, empties the stack, closes the transaction. O(m).
     void takeAll(DynamicArray<StagedOp>& outInOrder);
 
-    /// Discards all staged ops and closes the transaction; touches nothing else. O(m).
+    /// Discards all staged ops and closes the transaction; touches nothing else (AC-08). O(m).
     void abort();
 
 private:
-    // TODO(Farhan, T-09): a Stack<StagedOp> and an "open" flag. A stack gives ops back LIFO:
-    // think about the order COMMIT must apply them in (SET a 1; SET a 2 must leave a = 2).
+    // TODO(Farhan, T-11): a Stack<StagedOp> and an "open" flag. The stack gives ops back LIFO:
+    // COMMIT must apply them in staging order (SET a 1; SET a 2 must leave a = 2).
 };

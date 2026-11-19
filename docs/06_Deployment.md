@@ -9,7 +9,9 @@ For a course CLI project, "deployment" means: a clean build on every member's ma
 - [ ] Benchmark run in **Release** build, numbers copied into the report.
 - [ ] README has build steps and the member-to-module table.
 - [ ] Every complexity claim in the report re-checked against the code (ask Claude Code to audit it).
-- [ ] Demo script rehearsed and timed (< 5 min).
+- [ ] Story demo (`docs/08_Demo_Story.md`) rehearsed and timed (≤ 6 min); version numbers in `demo/story.txt` match a real run.
+- [ ] `exports/sharing.html` screenshot and a TREE --compare screenshot are in the report.
+- [ ] The release build uses `-DCHRONODB_DEMO_TOOLS=OFF` (no TAMPER backdoor).
 
 ## 2. Build system (reference `CMakeLists.txt`)
 Tested with CMake + Ninja + g++ (works with spaces in the folder path). Claude Code should create this file during scaffolding.
@@ -45,18 +47,37 @@ if(CHRONODB_ASAN AND NOT MSVC)
   add_link_options(-fsanitize=address,undefined)
 endif()
 
+# TAMPER command (demo backdoor, see TRD D-17). Turn OFF for the release build:
+#   cmake -S . -B build-release -DCMAKE_BUILD_TYPE=Release -DCHRONODB_DEMO_TOOLS=OFF
+option(CHRONODB_DEMO_TOOLS "Enable the TAMPER demo command" ON)
+
 add_library(chronodb_core STATIC
+  # core data structures
+  src/Merkle.cpp
   src/NodePool.cpp
+  src/PointerSet.cpp
   src/PersistentAVL.cpp
   src/Diff.cpp
+  src/Clock.cpp
   src/VersionTable.cpp
   src/HashTable.cpp
   src/ChangeLog.cpp
   src/TransactionManager.cpp
+  src/UndoRedo.cpp
+  # insight layer
+  src/TreePrinter.cpp
+  src/Exporter.cpp
+  src/HashViz.cpp
+  # facade + interface layer
   src/ChronoDB.cpp
+  src/Suggest.cpp
   src/CommandParser.cpp
+  src/Demo.cpp
 )
 target_include_directories(chronodb_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+if(CHRONODB_DEMO_TOOLS)
+  target_compile_definitions(chronodb_core PUBLIC CHRONODB_DEMO_TOOLS)
+endif()
 
 add_executable(chronodb src/main.cpp)
 target_link_libraries(chronodb PRIVATE chronodb_core)
@@ -90,11 +111,15 @@ ctest --test-dir build --output-on-failure
 ```
 Release build for the benchmark:
 ```
-cmake -S . -B build-release -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake -S . -B build-release -G Ninja -DCMAKE_BUILD_TYPE=Release -DCHRONODB_DEMO_TOOLS=OFF
 cmake --build build-release
 ./build-release/chronodb_bench
 ```
-Run the demo: start `chronodb` from the project folder, then type `RUN demo/student_marks.txt`.
+Run the story demo: start `chronodb` **from the project folder** (so `demo/` and `exports/` paths work), then type `DEMO` (with pauses) or `RUN demo/story.txt` (no pauses). Use the Debug build for the demo, because TAMPER is only compiled in when `CHRONODB_DEMO_TOOLS=ON`.
+
+View exports:
+- HTML: open `exports/sharing.html` in any browser (`open exports/sharing.html` on macOS).
+- DOT (optional Graphviz, `brew install graphviz`): `dot -Tsvg exports/sharing.dot -o exports/sharing.svg && open exports/sharing.svg`.
 
 In VS Code you can do all of this with the CMake Tools status bar: pick a kit (GCC/Clang/MSVC) → Build → Run CTest → Launch.
 
@@ -124,8 +149,8 @@ If something breaks after merging: `git revert <commit>` on `main` (never force-
 ## 6. Submission package
 - GitHub repo link (or zip of the `v1.0` tag: `git archive --format=zip -o ChronoDB_v1.0.zip v1.0`)
 - Report PDF (outline in `report/REPORT_OUTLINE.md`): problem, data-structure choices and why, complexities (honest DIFF worst case), memory decision, benchmark table/graph, member-to-module table, testing summary, limitations and improvements.
-- Demo script and leak-check output.
+- Story demo script, exported HTML picture, and leak-check output.
 
 ## 7. After "deployment": viva readiness
 - Each member explains their own modules AND one module they did not write.
-- Run the Claude Code mock viva (CLAUDE.md §3.7) at least twice.
+- Run the Claude Code mock viva (CLAUDE.md §3, point 7) at least twice; use the questions in `docs/08_Demo_Story.md`.

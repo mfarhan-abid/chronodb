@@ -35,7 +35,7 @@ Constraints: implement all core structures ourselves. No std::map, unordered_map
 
 ### 3.4 Deletion
 - Plan A (build first): a tombstone, meaning the key is recorded as deleted at version v.
-- Plan B (stretch): real persistent deletion, including the two-children case using the in-order successor, with path copying and rebalancing.
+- Plan B (stretch): real persistent deletion, including the two-children case using the in-order successor, with path copying and rebalancing. **(v2: removed from scope. Teach it only as a concept for the report's "improvements" section.)**
 - Explain what each plan costs in space and in query complexity.
 
 ### 3.5 Version table
@@ -100,3 +100,48 @@ Empty database; one element; duplicate keys; delete then re-add; query a nonexis
 
 ## 8. Response style
 Explain first, then ask. Be concise. Tell me when my reasoning is wrong and why. Mark anything you are unsure about as uncertain.
+
+## 9. Addendum (v2): new concepts to teach, after 3.12
+These come from the v2 feature set (PRD §7.2–7.3). Same rules apply: explain, small diagrams, pseudocode under 10 lines, then ask one check question. The students write the code.
+
+### 3.13 Observer pattern for TRACE
+- Why the core must not print: purity, testability, speed. A `TraceSink*` that is null costs one pointer check.
+- Quiz: why must TRACE ON and OFF produce identical node counts?
+
+### 3.14 Drawing a tree (TREE)
+- Sideways printing = reverse in-order traversal (right, node, left) with indentation by depth.
+- `--compare`: put every node pointer of version A into a set, then colour each node of B by membership.
+- Quiz: what is the time and extra space of `--compare`?
+
+### 3.15 Open addressing (PointerSet) vs chaining (HashTable)
+- Linear probing, clustering, load factor, why deletion is awkward (we never delete from PointerSet).
+- Hashing a pointer (mix the address bits; low bits are often zero due to alignment).
+- Quiz: name one advantage of each strategy and when you would choose it.
+
+### 3.16 Merkle trees and hash chains (VERIFY)
+- Node hash = H(key, value, deleted, leftHash, rightHash), computed once at creation (immutability makes it free to keep correct).
+- Version seal = H(previous seal, root hash, author, message, time). Changing any past version breaks every later seal.
+- VERIFY ALL with a PointerSet: shared nodes are checked once, giving O(V + unique nodes).
+- Honest limit: FNV-1a is not cryptographic, so this is tamper-evident, not secure.
+- Quiz: why do equal root hashes (almost certainly) mean equal content, but not necessarily equal pointers?
+
+### 3.17 Binary search on time
+- Version timestamps never decrease, so "latest version at or before t" is an upper-bound binary search, O(log V).
+- Off-by-one traps: t before v1, t equal to a timestamp, many versions in the same second.
+- Quiz: what breaks if the clock is allowed to move backwards?
+
+### 3.18 Undo/redo with two stacks
+- Every normal change pushes the old head onto undo and clears redo. UNDO/REDO move ids between stacks and create a new version (a pointer move).
+- Quiz: after SET, SET, UNDO, SET, what is on each stack?
+
+### 3.19 Edit distance (did you mean)
+- Dynamic programming table, insert/delete/substitute, O(|a|·|b|), with a row-only O(|b|) space version.
+- Quiz: fill the table for "DIF" vs "DIFF".
+
+### 3.20 Graph export (EXPORT) and PLAY
+- Two versions together form a DAG (shared nodes have two parents). DOT lists nodes once and edges from each parent.
+- A simple layout for HTML: x = in-order position, y = depth.
+- Quiz: how many node lines does the DOT file have for versions A and B?
+
+### 3.21 Branches (stretch)
+- Versions with a parent pointer form a tree; a branch is a named head. Persistence makes forking O(1).

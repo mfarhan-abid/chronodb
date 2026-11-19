@@ -4,21 +4,19 @@
 #include "chronodb/NodePool.h"
 #include "chronodb/PersistentAVL.h"
 
-// Example test (pattern only) — AC-06: DIFF vN vN -> no differences.
-TEST(diff_same_version_empty) {
-    SKIP("enable when T-04 and T-10 are done");
+// Example test (pattern only) — DIFF vN vN: no changes, one shared subtree skipped.
+TEST(same_version_empty) {
+    SKIP("enable when T-05 and T-10 are done");
     NodePool pool;
-    const AVLNode* root = pavl::insert(pool, nullptr, "a", "1");
-    root = pavl::insert(pool, root, "b", "2");
+    const AVLNode* root = pavl::insert(pool, nullptr, "a", "1", 1);
+    root = pavl::insert(pool, root, "b", "2", 2);
     DynamicArray<Change> out;
-    diff(root, root, out);
+    DiffStats stats{0, 0, 0, 0, 0};
+    diff(root, root, out, stats);
     CHECK_EQ(out.size(), 0u);
+    CHECK_EQ(stats.skippedByPointer, 1u);
 }
 
 // TODO(Farhan, T-10): write these yourself:
-//   diff_add_remove_change        (AC-06: exactly the added/removed/changed keys)
-//   diff_after_rotations          (AC-06: different tree shapes, still correct)
-//   diff_after_rollback           (AC-06)
-//   diff_empty_vs_empty           (v0 v0)
-//   diff_tombstone_counts_as_removed
-//   diff_nodes_visited_small_when_few_changes   (supports the complexity claim; not "always proportional")
+//   add_remove_change / different_shapes_after_rotations / after_rollback / stats_small_case (hand-checked)
+//   tombstone_counts_as_removed / far_rollback_stats_show_O_n

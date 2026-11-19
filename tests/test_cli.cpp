@@ -1,35 +1,26 @@
-// End-to-end CLI tests through CommandParser — owner: Farhan (T-13). AC-13 (05_Testing §2).
+// End-to-end CLI tests through CommandParser — owner: Farhan (T-14, T-27). AC-13, AC-24 (05_Testing §2).
+// Golden-text style: COLOR OFF (and CLOCK fixed once T-08 is done), compare exact output.
 #include <sstream>
 #include <string>
 
 #include "TestFramework.h"
+#include "chronodb/Ansi.h"
 #include "chronodb/ChronoDB.h"
 #include "chronodb/CommandParser.h"
 
-// Example test (pattern only) — PRD §14 row "Unknown command": prints ERR and keeps running.
-// This one runs now: the tokenizer and argument checks are already written.
-TEST(unknown_command_prints_err) {
+// Example test (pattern only) — PRD §14 "Unknown command, nothing close". Runs now: the parser is written.
+TEST(unknown_command_nothing_close) {
     ChronoDB db;
-    CommandParser parser(db);
+    Ansi ansi(false);
+    CommandParser parser(db, ansi);
     std::ostringstream out;
-    CHECK(parser.execute("FLY away", out));               // true = program keeps running
-    CHECK_EQ(out.str().rfind("ERR", 0), std::string::size_type(0));
+    CHECK(parser.execute("XYZZY", out));                  // true = program keeps running
+    CHECK_EQ(out.str(), std::string("ERR unknown command. Type HELP.\n"));
 }
 
-// TODO(Farhan, T-13): one test per PRD §14 row, e.g.:
-//   get_nonexistent_version_err       (ERR version vN does not exist (head is vH))
-//   get_absent_key_nil
-//   del_absent_key_err_no_new_version
-//   set_same_value_creates_version    (D-08)
-//   range_lo_gt_hi_empty
-//   diff_same_version_no_differences
-//   rollback_v0_empty_head
-//   commit_abort_without_begin_err
-//   nested_begin_err
-//   commit_nothing_to_commit
-//   rollback_inside_txn_err
-//   wrong_argument_count_err
-//   malformed_version_err             (@vx, v-1)
-//   empty_db_get_range_history_blame
-//   very_long_key_10000_chars
-//   run_demo_script_completes         (AC-14: RUN demo/student_marks.txt; cwd is the project folder)
+// TODO(Farhan, T-14/T-27): one test per PRD §14 row, e.g.:
+//   version_does_not_exist / no_such_tag / no_version_before_time / get_missing_nil / del_missing_no_version
+//   set_same_value_new_version / range_lo_gt_hi / diff_same_version / rollback_v0 / commit_abort_without_begin
+//   nested_begin / commit_nothing / refused_inside_txn / nothing_to_undo_redo / tag_exists / tree_empty
+//   export_unwritable / play_backwards / keys_star / verify_clean / tamper_release_build / long_key_10000
+//   did_you_mean_cases (AC-24: HISTRY -> HISTORY, DIF -> DIFF, XYZZY -> none) / color_off_has_no_escape_chars

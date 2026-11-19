@@ -1,83 +1,106 @@
 #pragma once
-// ChronoDB — facade: one method per command; owns every module below it (TRD §2).
-// Owner: Farhan (T-13) for the wiring; each method delegates to its module's owner code.
-// Contract: TRD §5.8. Errors are Status{false, "ERR ..."} with the exact texts of PRD §14.
+// ChronoDB — facade: one method per command; owns every module below it and keeps the invariants
+// H-1 (hash table = head) and S-1 (seals). Contract: TRD §5.11.
+// Owner: Farhan (T-14) for the wiring; each method delegates to its module owner's code.
+// Version references (vN, @vN, @tag, @"YYYY-MM-DD HH:MM", @head) arrive as strings and go through resolve().
+// Errors: Status{false, "<message>"} with the texts of PRD §14 (CommandParser adds ✖/ERR and colour).
 
 #include <cstddef>
 #include <string>
 
 #include "chronodb/ChangeLog.h"
+#include "chronodb/Clock.h"
 #include "chronodb/Diff.h"
 #include "chronodb/DynamicArray.h"
 #include "chronodb/HashTable.h"
 #include "chronodb/NodePool.h"
 #include "chronodb/PersistentAVL.h"
+#include "chronodb/Stats.h"
+#include "chronodb/Trace.h"
 #include "chronodb/TransactionManager.h"
+#include "chronodb/UndoRedo.h"
 #include "chronodb/VersionTable.h"
 
 struct Status {
     bool ok;
-    std::string message;     // printed by CommandParser; on failure it starts with "ERR"
+    std::string message;
 };
 
 class ChronoDB {
 public:
-    /// SET k v: new version (or staged inside a transaction). O(log n) + O(1) avg hash update.
+    // ---- core ----
+    /// SET k v: new version (or staged inside a transaction). O(log n) + O(1) average hash update.
     Status set(const std::string& k, const std::string& v);
-
-    /// DEL k: tombstone in a new version (or staged); "ERR key not found" if absent. O(log n).
+    /// DEL k: tombstone in a new version (or staged); "key not found" if absent. O(log n).
     Status del(const std::string& k);
-
     /// GET k at head via the hash-table fast path; false if absent. O(1) average.
     bool get(const std::string& k, std::string& out) const;
-
-    /// GET k @vN: found = false if absent/deleted; error if version does not exist. O(log n).
-    Status getAt(const std::string& k, int version, std::string& out, bool& found) const;
-
-    /// RANGE lo hi [@vN]: live pairs in key order; version -1 = head. O(log n + k).
-    Status range(const std::string& lo, const std::string& hi, int version, DynamicArray<KeyValue>& out) const;
-
-    /// DIFF vA vB: changes from a to b. O(n) worst case (TRD §6).
-    Status diff(int a, int b, DynamicArray<Change>& out) const;
-
-    /// ROLLBACK vN: new head whose root equals vN's root. O(1) + hash update cost (D-05).
-    Status rollback(int v);
-
-    /// BEGIN: open a transaction. O(1).
+    /// GET k @ref: found = false if absent/deleted. O(log n) (+ O(log V) for a time ref).
+    Status getAt(const std::string& k, const std::string& ref, std::string& out, bool& found) const;
+    /// RANGE lo hi @ref: live pairs in key order. O(log n + k).
+    Status range(const std::string& lo, const std::string& hi, const std::string& ref, DynamicArray<KeyValue>& out) const;
+    /// KEYS prefix: live keys at head starting with prefix, in order. O(log n + k).
+    Status keys(const std::string& prefix, DynamicArray<KeyValue>& out) const;
+    /// DIFF refA refB with statistics. O(n) worst case (TRD §6).
+    Status diff(const std::string& refA, const std::string& refB, DynamicArray<Change>& out, DiffStats& st) const;
+    /// ROLLBACK ref: new head equal to ref; 0 new nodes. O(1) + D-05 hash update.
+    Status rollback(const std::string& ref);
+    /// UNDO: new version equal to the state before the last change. O(1) + D-05 hash update.
+    Status undo();
+    /// REDO: re-apply the last undone change as a new version. O(1) + D-05 hash update.
+    Status redo();
+    /// BEGIN. O(1).
     Status begin();
-
-    /// COMMIT [msg]: apply staged ops as ONE new version. O(m log n).
+    /// COMMIT [msg]: staged ops become ONE version. O(m log n).
     Status commit(const std::string& msg);
-
-    /// ABORT: drop staged ops; head, tree and hash untouched. O(m).
+    /// ABORT: drop staged ops; nothing else changes. O(m).
     Status abort();
-
     /// HISTORY k: every event of k, oldest first. O(c).
     Status history(const std::string& k, DynamicArray<ChangeEvent>& out) const;
-
-    /// BLAME k: last event of k and the metadata of its version. O(1) average.
+    /// BLAME k: last event of k and its version's metadata. O(1) average.
     Status blame(const std::string& k, ChangeEvent& ev, VersionInfo& info) const;
+    /// TAG ref name [--force]. O(1) average.
+    Status tag(const std::string& ref, const std::string& name, bool force);
+    /// VERIFY ref|ALL: firstBroken = first forged version or -1. O(n) for one version, O(V + U) for ALL.
+    Status verify(const std::string& refOrAll, int& firstBroken) const;
+    /// TAMPER k v @ref (demo builds only, D-17). O(log n).
+    Status tamper(const std::string& k, const std::string& v, const std::string& ref);
+    /// Turns vN, @vN, @tag, @"time", @head into a version number. O(1) / O(1) avg / O(log V).
+    Status resolve(const std::string& ref, int& version) const;
 
-    /// AUTHOR name: author recorded on following versions (default "anonymous"). O(1).
+    // ---- settings / insight ----
+    /// AUTHOR name for later versions (default "anonymous"). O(1).
     void setAuthor(const std::string& a);
+    /// TRACE ON (sink) / OFF (nullptr); passed into every core insert/delete (D-16). O(1).
+    void setTrace(TraceSink* sink);
+    /// The clock used for new versions (CLOCK command). O(1).
+    Clock& clock();
+    /// Read-only version table (LOG, TREE, PLAY, EXPORT). O(1).
+    const VersionTable& versions() const;
+    /// Read-only head hash table (HASHVIZ). O(1).
+    const HashTable& table() const;
+    /// Read-only tag table: name -> version as text (TAGS, LOG, prompt). O(1). Added at T-00 (FR-21 needs it).
+    const HashTable& tags() const;
+    /// Number of staged ops in the open transaction (prompt "tx 3 staged"). O(1). Added at T-00 (FR-27 needs it).
+    std::size_t stagedCount() const;
+    /// Numbers for the STATS meter. O(1) (counters kept at every commit).
+    StatsReport stats() const;
 
-    /// Latest version id. O(1).
-    int head() const;
-
-    /// Total tree nodes allocated (STATS). O(1).
-    std::size_t nodeCount() const;
-
-    /// Metadata of version v, for LOG (precondition: 0 <= v <= head()). O(1). Added at T-00 for FR-12.
-    const VersionInfo& versionInfo(int v) const;
-
-    /// Number of live keys at head, for STATS. O(1). Added at T-00 for FR-14.
-    std::size_t keyCount() const;
+    // ---- stretch (FR-29) ----
+    /// BRANCH name [@ref]: new named head from a version. O(1).
+    Status branch(const std::string& name, const std::string& ref);
+    /// CHECKOUT name: switch the head to that branch. O(1) + D-05 hash update.
+    Status checkout(const std::string& name);
 
 private:
-    NodePool pool;                  // owns every tree node (D-03)
-    VersionTable versions;          // v0..vH
-    HashTable latest;               // head fast path (H-1)
-    ChangeLog changes;              // HISTORY / BLAME
-    TransactionManager txn;         // BEGIN / COMMIT / ABORT
+    NodePool pool;                     // owns every tree node (D-03)
+    VersionTable versionTable;         // v0..vH, seals
+    HashTable latest;                  // head fast path (H-1)
+    HashTable tagTable;                // tag name -> version number as text
+    ChangeLog changes;                 // HISTORY / BLAME
+    TransactionManager txn;            // BEGIN / COMMIT / ABORT
+    UndoRedo undoRedo;                 // UNDO / REDO
+    Clock clk;                         // real or simulated time
     std::string author = "anonymous";
+    TraceSink* trace = nullptr;        // null = TRACE OFF
 };

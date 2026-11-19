@@ -1,4 +1,4 @@
-// Unit tests for Stack<T> — owner: Farhan (T-02). Plan: 03_Implementation_Plan T-02.
+// Unit tests for Stack<T> — owner: Farhan (T-02). 05_Testing §2 (basics row).
 #include "TestFramework.h"
 #include "chronodb/Stack.h"
 
@@ -16,7 +16,4 @@ TEST(lifo_order) {
 }
 
 // TODO(Farhan, T-02): write these yourself:
-//   new_stack_is_empty
-//   push_pop_until_empty
-//   many_pushes                   (100,000 elements, still LIFO)
-//   stack_of_pointers             (Stack<const AVLNode*> as used by Diff)
+//   new_stack_is_empty / push_pop_until_empty / clear_empties / many_pushes (100,000) / stack_of_pointers

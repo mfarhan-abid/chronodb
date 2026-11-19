@@ -1,25 +1,26 @@
-// ChronoDB benchmark harness (scaffolding, T-00). Owner from now on: Farhan (T-14).
-// Goals G-2 and G-3 (PRD §6), complexity table TRD §6.
+// ChronoDB benchmark harness (scaffolding, T-00). Owner from now on: Hamza (T-29).
+// Goals G-2, G-3 and NFR-05 (PRD §6/§8), complexity table TRD §6.
 //
-// WHAT WE MEASURE
-//   Path copying (our design): each SET makes a new root by copying only the root-to-key path,
-//   so it allocates about H = O(log n) new nodes. All versions stay alive (the NodePool owns them),
-//   so NodePool::allocated() after N operations is the total memory cost of keeping N versions.
+// WHAT WE MEASURE (at n = 1,000 / 10,000 / 100,000 SET operations)
+//   Path copying (our design): each SET copies only the root-to-key path, so it allocates about
+//   H = O(log n) new nodes. The NodePool keeps every version alive, so NodePool::allocated() after N
+//   operations is the total memory cost of keeping all N versions.
 //
-//   Copy-everything (naive baseline): each SET copies the whole database, so operation i allocates
-//   about n_i nodes (n_i = live keys after op i). Total = sum of n_i = O(N * n), i.e. O(N^2) when keys
-//   are mostly new. Doing this for real at N = 100,000 means billions of node copies, so either:
-//     (a) run it for real only for small N (e.g. 1,000 / 2,000 / 5,000) and show the trend, and/or
-//     (b) estimate it for large N as the sum of live-key counts (plan T-14 allows this; the report
-//         must say which method was used).
+//   Copy-everything (naive baseline): each SET copies the whole database, so version v costs liveKeys(v)
+//   nodes. Total = sum over versions of liveKeys(v) — exactly the STATS formula (FR-14, AC-26).
+//   Building those copies for real at 100,000 ops means billions of node copies, so:
+//     (a) count it with the formula (sum of live keys after each op), and/or
+//     (b) really copy for small n only (e.g. 1,000) to show the formula matches reality.
+//   The report must say which method produced each number.
 //
-// HOW TO RUN (always Release for numbers in the report):
-//   cmake -S . -B build-release -G Ninja -DCMAKE_BUILD_TYPE=Release
+// HOW TO RUN (Release, no TAMPER backdoor, TRACE and colour off):
+//   cmake -S . -B build-release -G Ninja -DCMAKE_BUILD_TYPE=Release -DCHRONODB_DEMO_TOOLS=OFF
 //   cmake --build build-release
-//   ./build-release/chronodb_bench            (default 100000 operations)
-//   ./build-release/chronodb_bench 20000      (custom operation count)
+//   ./build-release/chronodb_bench             (1k, 10k, 100k)
+//   ./build-release/chronodb_bench 20000       (one custom size)
 
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <iomanip>
 #include <iostream>
@@ -33,30 +34,28 @@
 
 namespace {
 
-const std::uint32_t SEED = 20261120;   // fixed seed: every run uses the same keys, so results repeat
+const std::uint32_t SEED = 20261120;   // fixed seed: same keys every run, so results repeat
+const int BAR_WIDTH = 50;
 
 struct Result {
-    std::string method;
     long long ops;
-    double millis;
-    unsigned long long nodes;   // tree nodes allocated in total
+    double pathMillis;
+    unsigned long long pathNodes;
+    unsigned long long copyNodes;   // sum of live keys over versions
     bool implemented;
 };
 
-// Simple wall-clock timer.
 class Timer {
 public:
     Timer() : start(std::chrono::steady_clock::now()) {}
     double elapsedMillis() const {
-        const auto d = std::chrono::steady_clock::now() - start;
-        return std::chrono::duration<double, std::milli>(d).count();
+        return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
     }
 private:
     std::chrono::steady_clock::time_point start;
 };
 
-// Fixed-seed random keys "k0000000".."k9999999" drawn from [0, keySpace).
-// Generated BEFORE timing so string building is not counted in either method.
+// Fixed-seed random keys "k0000000".. drawn from [0, keySpace). Built BEFORE timing.
 std::string* makeKeys(long long ops, long long keySpace) {
     std::mt19937 rng(SEED);
     std::uniform_int_distribution<long long> pick(0, keySpace - 1);
@@ -69,83 +68,96 @@ std::string* makeKeys(long long ops, long long keySpace) {
     return keys;
 }
 
-Result runPathCopying(const std::string* keys, long long ops) {
+Result measure(long long ops) {
+    std::string* keys = makeKeys(ops, ops);   // key space = ops: a mix of inserts and updates
     NodePool pool;
     const AVLNode* root = nullptr;
+    unsigned long long copyNodes = 0;
     Timer timer;
     for (long long i = 0; i < ops; ++i) {
-        // TODO(Farhan, T-14): plug in our tree once T-04 is done:
-        //   root = pavl::insert(pool, root, keys[i], std::to_string(i));
-        // (Every root stays reachable from its version in the real program; here the pool keeps all nodes alive.)
+        // TODO(Hamza, T-29): plug in our tree (needs T-05):
+        //   root = pavl::insert(pool, root, keys[i], std::to_string(i), static_cast<int>(i + 1));
+        // and add the live-key count after this op to copyNodes (keep a running counter: +1 only for a new key).
         (void)keys[i];
     }
     const double ms = timer.elapsedMillis();
     (void)root;
-    return Result{"path copying", ops, ms, pool.allocated(), false /* TODO(Farhan, T-14): true once wired */};
-}
-
-Result runCopyEverything(const std::string* keys, long long ops) {
-    Timer timer;
-    unsigned long long nodes = 0;
-    for (long long i = 0; i < ops; ++i) {
-        // TODO(Farhan, T-14): baseline. Either
-        //   (a) really copy the whole current tree into a new one each op (small N only), counting nodes, or
-        //   (b) add the number of live keys after op i to `nodes` (estimate; say so in the report).
-        (void)keys[i];
-    }
-    const double ms = timer.elapsedMillis();
-    return Result{"copy-everything", ops, ms, nodes, false /* TODO(Farhan, T-14): true once wired */};
+    delete[] keys;
+    return Result{ops, ms, pool.allocated(), copyNodes, false /* TODO(Hamza, T-29): true once wired */};
 }
 
 void printTable(const Result* rows, int count) {
     std::cout << '\n'
-              << std::left << std::setw(18) << "method" << std::right << std::setw(10) << "ops"
-              << std::setw(14) << "time (ms)" << std::setw(18) << "nodes allocated" << std::setw(12)
-              << "nodes/op" << '\n'
-              << std::string(72, '-') << '\n';
+              << std::right << std::setw(10) << "ops" << std::setw(14) << "time (ms)" << std::setw(16) << "path nodes"
+              << std::setw(18) << "copy-all nodes" << std::setw(10) << "ratio" << '\n'
+              << std::string(68, '-') << '\n';
     for (int i = 0; i < count; ++i) {
         const Result& r = rows[i];
-        std::cout << std::left << std::setw(18) << r.method << std::right << std::setw(10) << r.ops;
+        std::cout << std::setw(10) << r.ops;
         if (!r.implemented) {
-            std::cout << "   (not wired yet - see TODO(T-14) in bench/benchmark.cpp)\n";
+            std::cout << "   (not wired yet - see TODO(T-29) in bench/benchmark.cpp)\n";
             continue;
         }
-        const double perOp = r.ops > 0 ? static_cast<double>(r.nodes) / static_cast<double>(r.ops) : 0.0;
-        std::cout << std::setw(14) << std::fixed << std::setprecision(1) << r.millis << std::setw(18) << r.nodes
-                  << std::setw(12) << std::setprecision(2) << perOp << '\n';
+        const double ratio = r.pathNodes ? static_cast<double>(r.copyNodes) / static_cast<double>(r.pathNodes) : 0.0;
+        std::cout << std::setw(14) << std::fixed << std::setprecision(1) << r.pathMillis << std::setw(16) << r.pathNodes
+                  << std::setw(18) << r.copyNodes << std::setw(9) << std::setprecision(1) << ratio << "x\n";
     }
-    std::cout << "\nsizeof(AVLNode) = " << sizeof(AVLNode)
-              << " bytes (plus heap storage of long key/value strings; uncertain, depends on the library's SSO)\n";
+}
+
+// ASCII bar chart of nodes allocated, scaled to the largest value (for the report).
+void printBars(const Result* rows, int count) {
+    unsigned long long biggest = 0;
+    for (int i = 0; i < count; ++i) {
+        if (rows[i].implemented && rows[i].copyNodes > biggest) biggest = rows[i].copyNodes;
+        if (rows[i].implemented && rows[i].pathNodes > biggest) biggest = rows[i].pathNodes;
+    }
+    if (biggest == 0) return;
+    std::cout << "\nnodes allocated (# = path copying, = = copy-everything; scaled to the largest value)\n";
+    for (int i = 0; i < count; ++i) {
+        if (!rows[i].implemented) continue;
+        const int pathLen = static_cast<int>(BAR_WIDTH * static_cast<double>(rows[i].pathNodes) / static_cast<double>(biggest));
+        const int copyLen = static_cast<int>(BAR_WIDTH * static_cast<double>(rows[i].copyNodes) / static_cast<double>(biggest));
+        std::cout << std::setw(8) << rows[i].ops << " path |" << std::string(static_cast<std::size_t>(pathLen), '#')
+                  << ' ' << rows[i].pathNodes << '\n'
+                  << std::setw(8) << "" << " copy |" << std::string(static_cast<std::size_t>(copyLen), '=') << ' '
+                  << rows[i].copyNodes << '\n';
+    }
+    // Note: with a linear scale the path-copying bars at small n may be empty; that IS the point. A log-scale
+    // chart can be added in the report (uncertain which reads better; try both).
 }
 
 }  // namespace
 
 int main(int argc, char** argv) {
-    long long ops = 100000;
+    long long sizes[3] = {1000, 10000, 100000};
+    int count = 3;
     if (argc > 1) {
+        long long n = 0;
         try {
-            ops = std::stoll(argv[1]);
+            n = std::stoll(argv[1]);
         } catch (...) {
-            ops = 0;
+            n = 0;
         }
-        if (ops <= 0) {
+        if (n <= 0) {
             std::cerr << "usage: chronodb_bench [operations > 0]\n";
             return 1;
         }
+        sizes[0] = n;
+        count = 1;
     }
-    const long long keySpace = ops;   // about 63% distinct keys; change to study update-heavy vs insert-heavy loads
 
-    std::cout << "ChronoDB benchmark: " << ops << " SET operations, key space " << keySpace << ", seed " << SEED
+    std::cout << "ChronoDB benchmark: path copying vs copy-everything, seed " << SEED
 #ifdef NDEBUG
               << ", Release build\n";
 #else
               << ", DEBUG build (use Release for report numbers)\n";
 #endif
+    std::cout << "sizeof(AVLNode) = " << sizeof(AVLNode)
+              << " bytes (plus heap storage for long key/value strings; uncertain, depends on the library)\n";
 
-    std::string* keys = makeKeys(ops, keySpace);
-    Result rows[2] = {runPathCopying(keys, ops), runCopyEverything(keys, ops)};
-    delete[] keys;
-
-    printTable(rows, 2);
+    Result rows[3];
+    for (int i = 0; i < count; ++i) rows[i] = measure(sizes[i]);
+    printTable(rows, count);
+    printBars(rows, count);
     return 0;
 }

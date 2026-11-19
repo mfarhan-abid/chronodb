@@ -1,5 +1,5 @@
 #pragma once
-// Stack<T> — our own LIFO stack, used by TransactionManager and the Diff walk.
+// Stack<T> — our own LIFO stack (transactions, the Diff walk, undo/redo).
 // Owner: Farhan (T-02). Contract: TRD §5.1. Header-only because it is a template.
 
 #include <cstddef>
@@ -25,6 +25,13 @@ public:
         return placeholder;
     }
 
+    /// The top element, read-only (precondition: !empty()). O(1).
+    const T& top() const {
+        // TODO(Farhan, T-02): same as the non-const version. Remove the placeholder.
+        static const T placeholder{};
+        return placeholder;
+    }
+
     /// True when the stack has no elements. O(1).
     bool empty() const {
         // TODO(Farhan, T-02): implement.
@@ -35,6 +42,11 @@ public:
     std::size_t size() const {
         // TODO(Farhan, T-02): implement.
         return 0;
+    }
+
+    /// Removes every element. O(n).
+    void clear() {
+        // TODO(Farhan, T-02): implement (UndoRedo clears the redo stack with this).
     }
 
 private:

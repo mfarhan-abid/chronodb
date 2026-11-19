@@ -28,18 +28,37 @@ if(CHRONODB_ASAN AND NOT MSVC)
   add_link_options(-fsanitize=address,undefined)
 endif()
 
+# TAMPER command (demo backdoor, see TRD D-17). Turn OFF for the release build:
+#   cmake -S . -B build-release -DCMAKE_BUILD_TYPE=Release -DCHRONODB_DEMO_TOOLS=OFF
+option(CHRONODB_DEMO_TOOLS "Enable the TAMPER demo command" ON)
+
 add_library(chronodb_core STATIC
+  # core data structures
+  src/Merkle.cpp
   src/NodePool.cpp
+  src/PointerSet.cpp
   src/PersistentAVL.cpp
   src/Diff.cpp
+  src/Clock.cpp
   src/VersionTable.cpp
   src/HashTable.cpp
   src/ChangeLog.cpp
   src/TransactionManager.cpp
+  src/UndoRedo.cpp
+  # insight layer
+  src/TreePrinter.cpp
+  src/Exporter.cpp
+  src/HashViz.cpp
+  # facade + interface layer
   src/ChronoDB.cpp
+  src/Suggest.cpp
   src/CommandParser.cpp
+  src/Demo.cpp
 )
 target_include_directories(chronodb_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+if(CHRONODB_DEMO_TOOLS)
+  target_compile_definitions(chronodb_core PUBLIC CHRONODB_DEMO_TOOLS)
+endif()
 
 add_executable(chronodb src/main.cpp)
 target_link_libraries(chronodb PRIVATE chronodb_core)

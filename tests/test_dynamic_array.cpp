@@ -1,4 +1,4 @@
-// Unit tests for DynamicArray<T> — owner: Shivam (T-01). Plan: 03_Implementation_Plan T-01.
+// Unit tests for DynamicArray<T> — owner: Shivam (T-01). 05_Testing §2 (basics row).
 #include <string>
 
 #include "TestFramework.h"
@@ -12,13 +12,9 @@ TEST(push_back_then_index) {
     a.push_back("y");
     CHECK_EQ(a.size(), 2u);
     CHECK_EQ(a[0], std::string("x"));
-    CHECK_EQ(a[1], std::string("y"));
+    CHECK_EQ(a.back(), std::string("y"));
 }
 
 // TODO(Shivam, T-01): write these yourself:
-//   empty_array_has_size_zero
-//   one_element
-//   million_push_backs            (1,000,000 pushes; checks growth by doubling)
-//   copy_then_modify_copy         (deep copy: the original must not change)
-//   self_assignment_is_safe
-//   clear_then_reuse
+//   empty_array / one_element / million_push_backs (growth by doubling)
+//   pop_back_then_size / copy_then_modify_copy (deep copy) / self_assignment_is_safe / clear_then_reuse

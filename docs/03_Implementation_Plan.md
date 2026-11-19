@@ -1,123 +1,129 @@
-# 03 — Implementation Plan — ChronoDB
+# 03 — Implementation Plan — ChronoDB (v2)
 
-Turns the PRD and TRD into bounded, verifiable tasks. Owners below are a **proposal** — confirm in a team meeting and record it in §6. Every member owns at least one core module (course rule). Weeks are relative (W1 = the week you start); map them to your real deadline.
+Turns the PRD and TRD into bounded, verifiable tasks. Owners are a **proposal**; confirm them in a team meeting and record that in §6. Weeks are relative (W1 = the week you start). The plan assumes 8 weeks; if you have less, cut M6 polish first, then T-19 PLAY and T-18 HTML (keep the DOT export).
 
-## 1. Purpose, scope, deliverables
-Deliverables: working CLI (FR-01..14), test suite (AC-01..14), benchmark, demo script, report, release tag `v1.0`.
-Assumption: 6 weeks available. If you have less, merge W5–W6 and drop stretch tasks.
+**Golden rule: the core comes first.** Nobody starts the visual layer (M4) until the M3 gate passes. Pretty output on a buggy tree loses more marks than it gains.
 
-## 2. Proposed module ownership
-| Member | Core modules owned | Tasks |
+## 1. Deliverables
+CLI with FR-01..28 (FR-29 stretch), test suite AC-01..26, benchmark, story demo, report, release tag `v1.0`.
+
+## 2. Module ownership (balanced: about 10 tasks each, each person owns core and visible features)
+| Member | Core | Insight / power features |
 |---|---|---|
-| Hamza Safdar (25k-0801) | NodePool, Persistent AVL (insert, rotations, tombstone delete, real delete), Range | T-03, T-04, T-05, T-06, T-15 |
-| Shivam Kumar (25k-0580) | DynamicArray, Version table, Hash table, ChangeLog (HISTORY/BLAME), Rollback | T-01, T-07, T-08, T-11, T-12 |
-| M. Farhan Abid (25k-0799) | Stack, Transaction manager, Diff, CLI integration, Benchmark, Demo | T-02, T-09, T-10, T-13, T-14 |
-| All | Scaffold, interface freeze, integration, report, viva prep | T-00, T-16, T-17 |
+| **Hamza Safdar** (25k-0801) | NodePool, Persistent AVL (insert, rotations, tombstones, range, prefix) | PointerSet, TREE / --compare, TRACE, EXPORT, PLAY, benchmark |
+| **Shivam Kumar** (25k-0580) | DynamicArray, Merkle/FNV-1a, VersionTable + Clock, HashTable, Rollback consistency, ChangeLog | HASHVIZ, time query, tags, VERIFY/TAMPER, (stretch) branches |
+| **M. Farhan Abid** (25k-0799) | Stack, Diff, Transactions, ChronoDB facade + CLI | STATS meter, coloured DIFF + LOG --graph, UNDO/REDO, smart prompt + did-you-mean, story demo |
 
-Everyone must still be able to explain every module (mock viva covers all of them).
+Everyone must be able to explain every module (the mock viva covers all of them).
 
 ## 3. Milestones
-| Milestone | Week | Exit criteria |
+| Milestone | Week | Exit criteria (all on `main`, `ctest` green) |
 |---|---|---|
-| M0 Setup & contract | W1 | Repo on GitHub, all 3 can build, headers from TRD §5 agreed and committed, D-03 decided |
-| M1 Foundations | W2 | DynamicArray, Stack, NodePool, AVL insert + get; AC-01, AC-02 pass; persistence test (AC-03) passes for SET only |
-| M2 Versions & fast path | W3 | VersionTable, HashTable, tombstone DEL, ROLLBACK; AC-04, AC-07, AC-11 pass |
-| M3 Queries & transactions | W4 | RANGE, DIFF, transactions; AC-05, AC-06, AC-08 pass |
-| M4 History, CLI, demo | W5 | HISTORY, BLAME, full CLI, demo script; AC-09, AC-10, AC-13, AC-14 pass |
-| M5 Release | W6 | Leak check clean (AC-12), benchmark numbers, report, mock viva, tag `v1.0` |
+| M0 Setup & contract | W1 | Repo on GitHub, all 3 build; headers frozen; D-03 decided |
+| M1 Foundations | W2 | T-01..T-05: AC-01, AC-02, persistence test (SET only) |
+| M2 Versions & fast path | W3 | T-06, T-08, T-09, T-12: AC-04, AC-07, AC-11 |
+| **M3 Core complete (GATE)** | W4 | T-07, T-10, T-11, T-13, T-14: AC-03, AC-05, AC-06, AC-08, AC-09, AC-10, AC-13 (core rows) |
+| M4 Visual layer | W5 | T-15, T-16, T-17, T-20, T-21, T-22: AC-15, AC-16, AC-19, AC-26 |
+| M5 Power features | W6 | T-18, T-19, T-23..T-27: AC-17, AC-18, AC-20..AC-25 |
+| M6 Story & polish | W7 | T-28, T-29 (+ T-32 stretch): AC-14, benchmark numbers |
+| M7 Release | W8 | T-30, T-31: AC-12, report, mock viva, tag `v1.0` |
 
 ## 4. Task list
-Template per task: ID — outcome | PRD/TRD refs | depends on | files | done when (acceptance) | tests/evidence.
+Format: **ID — outcome (owner, week)** · refs · depends on · done when.
 
-**T-00 — Scaffold & interface freeze (All, W1)**
-Refs: TRD §4, §5. Files: whole tree, headers, stub .cpp, CMakeLists, TestFramework.h. Claude Code may generate this scaffold (non-core).
-Done when: `cmake --build` succeeds on all three laptops, `ctest` runs (stub tests may be skipped), headers reviewed and frozen, D-03 recorded.
+### Core
+- **T-00 — Scaffold & interface freeze (All, W1)** · TRD §4–5 · — · builds on all 3 laptops; headers reviewed and frozen; D-03 recorded. Claude Code generates this (non-core only).
+- **T-01 — DynamicArray<T> (Shivam, W1–2)** · NFR-01, TRD §5.1 · T-00 · push/pop/index/clear, deep copy, doubling growth, no leaks; tests with 0, 1 and 1,000,000 elements.
+- **T-02 — Stack<T> (Farhan, W1–2)** · TRD §5.1 · T-00 · LIFO, guarded top/pop on empty, no leaks.
+- **T-03 — FNV-1a + Merkle functions (Shivam, W2)** · FR-25, D-12, TRD §5.2 · T-00 · known FNV-1a test vectors pass (e.g. the empty string gives the offset basis); nodeHash changes if any field changes; seal chains.
+- **T-04 — NodePool + AVLNode (Hamza, W2)** · D-03, TRD §5.2 · T-01, T-03 · `make` sets height, bornIn and hash; destructor frees everything; `allocated()` counts.
+- **T-05 — Persistent AVL insert + get with trace hooks (Hamza, W2)** · FR-01/03/16, TRD §5.3–5.4 · T-04 · all 4 rotations tested; the old root is unchanged after insert; TraceSink receives events; node count is the same with trace on and off.
+- **T-06 — Tombstone DEL (Hamza, W3)** · FR-04, D-04 · T-05 · AC-04.
+- **T-07 — RANGE + KEYS prefix (Hamza, W4)** · FR-05/23 · T-05 · AC-05, AC-23; nodes visited close to log n + k.
+- **T-08 — VersionTable + Clock + seals + binary search (Shivam, W3)** · FR-03/07/12/20/25, TRD §5.5 · T-01, T-03 · v0 exists; atOrBefore passes AC-20 cases; firstBrokenSeal works.
+- **T-09 — HashTable (Shivam, W3)** · FR-02, D-10, TRD §5.6 · T-01, T-03 · 100,000 keys; load ≤ 0.75; forced-collision test; longestChain/bucket access for HASHVIZ.
+- **T-10 — Diff + DiffStats (Farhan, W4)** · FR-06, TRD §5.7 · T-02, T-05 · AC-06, including different shapes and after rollback; stats are correct on a small hand-checked case.
+- **T-11 — TransactionManager (Farhan, W4)** · FR-08, D-06 · T-02, T-05, T-08, T-09 · AC-08.
+- **T-12 — Rollback + hash consistency (Shivam, W3–4)** · FR-07, D-05, invariant H-1 · T-08, T-09 (T-10 if D-05 = diff) · AC-07, AC-11.
+- **T-13 — ChangeLog, HISTORY, BLAME (Shivam, W4)** · FR-09/10, D-09 · T-08 · AC-09, AC-10 (events for ROLLBACK included).
+- **T-14 — ChronoDB facade + core CLI commands (Farhan, W4)** · FR-01..14 (STATS basic), TRD §5.10–5.11 · all core · core rows of AC-13; version references `vN`/`@vN`/`@head`.
 
-**T-01 — DynamicArray<T> (Shivam, W1–W2)**
-Refs: NFR-01, TRD §5.1. Files: `include/chronodb/DynamicArray.h`, `tests/test_dynamic_array.cpp`.
-Done when: push_back/indexing/size/clear work; copy is deep; no leaks; growth doubling. Tests: empty, 1 element, 1,000,000 pushes, copy then modify copy.
+### Insight (visual) layer
+- **T-15 — PointerSet (open addressing) (Hamza, W5)** · TRD §5.4 · T-01 · insert/contains with 1,000,000 pointers; resize; tombstone-free linear probing explained in comments.
+- **T-16 — TreePrinter: TREE and --compare (Hamza, W5)** · FR-15 · T-05, T-15 · AC-15 golden text; 63-node cap.
+- **T-17 — TRACE output sink (Hamza, W5)** · FR-16, D-16 · T-05 · AC-16 golden text for RR and LR cases.
+- **T-18 — EXPORT .dot and .html (Hamza, W6)** · FR-17 · T-15 · AC-17; screenshot of the HTML in the report.
+- **T-19 — PLAY time-lapse (Hamza, W6)** · FR-18 · T-16 · AC-18.
+- **T-20 — HASHVIZ (Shivam, W5)** · FR-19 · T-09 · AC-19.
+- **T-21 — STATS memory meter (Farhan, W5)** · FR-14 · T-08 · AC-26 (hand-computed small case).
+- **T-22 — Coloured DIFF + LOG --graph (Farhan, W5)** · FR-06/12/27 · T-10 · golden text with COLOR OFF; colours checked by eye.
 
-**T-02 — Stack<T> (Farhan, W1–W2)**
-Refs: TRD §5.1. Files: `Stack.h`, `tests/test_stack.cpp`. Done when: LIFO order, top on empty is guarded (assert), no leaks.
+### Power features
+- **T-23 — Time query + CLOCK command (Shivam, W6)** · FR-20, D-13 · T-08 · AC-20; `@"time"` parsing errors handled.
+- **T-24 — Tags (Shivam, W6)** · FR-21 · T-09, T-14 · AC-21; tags shown in LOG and the prompt.
+- **T-25 — UNDO / REDO (Farhan, W6)** · FR-22, D-15 · T-02, T-12 · AC-22, and AC-11 still holds.
+- **T-26 — VERIFY + TAMPER (Shivam, W6)** · FR-25/26, D-17 · T-03, T-08, T-15 · AC-25; VERIFY ALL uses PointerSet so shared nodes are checked once.
+- **T-27 — Smart prompt + did-you-mean (Farhan, W6)** · FR-24/27 · T-14 · AC-24; the edit-distance DP is written by Farhan.
 
-**T-03 — NodePool + AVLNode (Hamza, W2)** — depends T-01
-Refs: D-03, TRD §5.2, §7. Done when: `make` builds nodes with correct height; destructor frees all; `allocated()` counts.
-
-**T-04 — Persistent AVL insert + get (Hamza, W2)** — depends T-03
-Refs: FR-01, FR-03, TRD §5.3. Done when: all four rotation cases (LL, RR, LR, RL) tested; inserting into version A leaves A unchanged; height stays ≤ 1.44·log₂(n+2). Evidence: AC-01, AC-02, AC-03 (SET-only version).
-
-**T-05 — Tombstone delete (Hamza, W3)** — depends T-04
-Refs: FR-04, D-04 Plan A. Done when: AC-04 passes; delete absent key returns found=false.
-
-**T-06 — Range query (Hamza, W4)** — depends T-04
-Refs: FR-05, TRD §6. Done when: AC-05 passes; count of nodes visited in a test is close to log n + k.
-
-**T-07 — VersionTable (Shivam, W2–W3)** — depends T-01
-Refs: FR-03, FR-07, FR-12, TRD §5.4. Done when: v0 exists; nonexistent version handled; info() returns author/message/timestamp.
-
-**T-08 — HashTable (Shivam, W3)** — depends T-01
-Refs: FR-02, D-10, TRD §5.5. Done when: put/get/erase/resize tested with 100,000 keys; load factor stays ≤ 0.75; a test with forced collisions still correct.
-
-**T-09 — TransactionManager (Farhan, W4)** — depends T-02, T-04, T-07, T-08
-Refs: FR-08, D-06, TRD §5.7. Done when: AC-08 passes, including "ABORT leaves head, tree and hash untouched"; nested BEGIN rejected.
-
-**T-10 — Diff (Farhan, W4)** — depends T-02, T-04
-Refs: FR-06, TRD §5.6. Done when: AC-06 passes, including two versions whose tree shapes differ due to rotations; `DIFF vN vN` returns nothing; nodes visited counted in a test to support the complexity claim.
-
-**T-11 — Rollback + hash consistency (Shivam, W3–W4)** — depends T-07, T-08 (and T-10 if D-05 = apply diff)
-Refs: FR-07, D-05, invariant H-1. Done when: AC-07 and AC-11 pass.
-
-**T-12 — ChangeLog, HISTORY, BLAME (Shivam, W5)** — depends T-07, D-09
-Refs: FR-09, FR-10. Done when: AC-09, AC-10 pass, including rollback events.
-
-**T-13 — ChronoDB facade + CLI (Farhan, W5)** — depends on all modules
-Refs: FR-11..14, PRD §14, TRD §5.8. Done when: every PRD §14 edge case gives the stated output (AC-13); `RUN` works.
-
-**T-14 — Benchmark + demo script (Farhan, W5–W6)**
-Refs: G-2, G-3, G-6. Files: `bench/benchmark.cpp`, `demo/student_marks.txt`. Done when: prints nodes allocated and time for path copying vs copy-everything over 100,000 ops (copy-everything may be estimated as n nodes per op if too slow — state the method); demo runs under 5 minutes (AC-14).
-
-**T-15 — (Stretch) Real persistent delete, Plan B (Hamza, W6)** — only if M4 is done
-Refs: D-04 Plan B. Done when: two-children case via in-order successor, rebalancing, all AVL tests pass with removeReal.
-
-**T-16 — Leak check, report, member-module table (All, W6)**
-Refs: AC-12, `06_Deployment.md`, `report/REPORT_OUTLINE.md`. Done when: leak report clean and saved; every complexity in the report re-checked against code.
-
-**T-17 — Mock viva (All, W6)**
-Claude Code runs a mock viva per CLAUDE.md §3.7 on modules each member did NOT write.
+### Story, release
+- **T-28 — Story demo (Farhan leads, all write lines, W7)** · FR-28, `08_Demo_Story.md` · everything · AC-14; rehearsed and timed twice.
+- **T-29 — Benchmark (Hamza, W7)** · G-2, G-3, NFR-05 · T-05, T-21 · Release build table: nodes and time, path copying vs copy-everything, at n = 1k, 10k, 100k; an ASCII bar chart printed.
+- **T-30 — Leak check + report (All, W8)** · AC-12, report outline · — · clean leak report saved; every complexity in the report re-checked against the code.
+- **T-31 — Mock viva (All, W8)** · CLAUDE.md §3 · — · each member passes a mock viva on two modules they did not write.
+- **T-32 — (Stretch) Branches (Shivam, W7)** · FR-29, D-18 · M5 done · AC-27.
 
 ## 5. Dependency graph
 ```
-T-00 -> T-01 -> T-03 -> T-04 -> T-05
-          |              |  \-> T-06
-          |              \-> T-10 <- T-02
-          +-> T-07 -> T-11 <- T-08
-          |     \-> T-12
-T-02, T-04, T-07, T-08 -> T-09
-all -> T-13 -> T-14 -> T-16 -> T-17
+T-00 ─► T-01 ─► T-03 ─► T-04 ─► T-05 ─┬─► T-06
+          │       │                   ├─► T-07
+          │       │                   ├─► T-10 ◄─ T-02 ─► T-11 ─► T-25
+          │       └─► T-08 ─┬─► T-12 ◄┘           T-09 ─► T-20
+          │                 ├─► T-13              T-08 ─► T-21, T-23, T-26
+          └─► T-09 ─────────┘
+ T-05 ─► T-15 ─► T-16 ─► T-19      T-05 ─► T-17      T-15 ─► T-18, T-26
+ all core ─► T-14 ─► T-22, T-24, T-27 ─► T-28 ─► T-29 ─► T-30 ─► T-31
 ```
 
 ## 6. Progress tracking
-Use GitHub Issues (one per task ID, assigned to the owner) or this table. Update weekly.
-| Task | Owner | Status (todo / doing / review / done) | PR link | Notes |
+GitHub Issues: one per task, labelled with the owner (created by Claude Code in Phase 4). Weekly 20-minute sync: each member shows `ctest` passing and demos their newest command.
+
+| Task | Owner | Status | PR | Notes |
 |---|---|---|---|---|
 | T-00 | All | todo | | |
 | T-01 | Shivam | todo | | |
 | T-02 | Farhan | todo | | |
-| T-03 | Hamza | todo | | |
+| T-03 | Shivam | todo | | |
 | T-04 | Hamza | todo | | |
 | T-05 | Hamza | todo | | |
 | T-06 | Hamza | todo | | |
-| T-07 | Shivam | todo | | |
+| T-07 | Hamza | todo | | |
 | T-08 | Shivam | todo | | |
-| T-09 | Farhan | todo | | |
+| T-09 | Shivam | todo | | |
 | T-10 | Farhan | todo | | |
-| T-11 | Shivam | todo | | |
+| T-11 | Farhan | todo | | |
 | T-12 | Shivam | todo | | |
-| T-13 | Farhan | todo | | |
+| T-13 | Shivam | todo | | |
 | T-14 | Farhan | todo | | |
-| T-15 | Hamza | todo | | stretch |
-| T-16 | All | todo | | |
-| T-17 | All | todo | | |
+| T-15 | Hamza | todo | | |
+| T-16 | Hamza | todo | | |
+| T-17 | Hamza | todo | | |
+| T-18 | Hamza | todo | | |
+| T-19 | Hamza | todo | | |
+| T-20 | Shivam | todo | | |
+| T-21 | Farhan | todo | | |
+| T-22 | Farhan | todo | | |
+| T-23 | Shivam | todo | | |
+| T-24 | Shivam | todo | | |
+| T-25 | Farhan | todo | | |
+| T-26 | Shivam | todo | | |
+| T-27 | Farhan | todo | | |
+| T-28 | Farhan + all | todo | | |
+| T-29 | Hamza | todo | | |
+| T-30 | All | todo | | |
+| T-31 | All | todo | | |
+| T-32 | Shivam | todo | | stretch |
 
 ## 7. Risks
-See PRD §16. Biggest schedule risk: T-04 (rotations with path copying) blocks almost everything — start it in W2 day 1 and write the persistence test first.
+- T-05 (rotations with path copying) blocks almost everything: start it on day 1 of W2 and write the persistence test first.
+- Feature creep: if M3 slips by more than a week, drop T-19, T-18 HTML and T-32.
+- Golden-text tests break whenever formatting changes: freeze the TREE/TRACE formats at the end of W5.

@@ -19,10 +19,14 @@
 - Names: `PascalCase` types, `camelCase` functions/variables, `UPPER_CASE` constants.
 - Every public function has a one-line comment with what it does and its time complexity.
 - Nodes are immutable: never `const_cast` an `AVLNode`. Any function that "changes" a tree returns a new root.
-- No `std::map/unordered_map/list/stack/queue/priority_queue/set` (and no `std::vector`, D-07) in core code. Allowed: `std::string`, `<iostream>`, `<fstream>`, `<sstream>`, `<chrono>`, `<ctime>`, `<iomanip>`, `<cassert>`, `<cstdint>`, `<cstddef>`, `<utility>`, `<random>` (tests/bench).
+- No `std::map/unordered_map/list/stack/queue/priority_queue/set` (and no `std::vector`, D-07) in core code. Allowed: `std::string`, `<iostream>`, `<fstream>`, `<sstream>`, `<chrono>`, `<ctime>`, `<iomanip>`, `<cassert>`, `<cstdint>`, `<cstddef>`, `<utility>`, `<thread>` (PLAY delay only), `<random>` (tests/bench).
 - Classes that own memory follow the rule of three (destructor, copy constructor, copy assignment) or delete copying.
 - No `using namespace std;` in headers.
 - No global mutable state except in `main.cpp`.
+- **Core never prints.** Only the interface layer touches `std::cout`; insight modules write to an `std::ostream&` parameter; the core reports progress only through `TraceSink*`.
+- **All colour goes through `Ansi`**, so `COLOR OFF` gives clean text for golden tests.
+- **Visual commands are read-only**: TREE, TRACE, EXPORT, PLAY, HASHVIZ, STATS, VERIFY must not create versions or nodes (except TAMPER, demo builds only).
+- Freeze the TREE/TRACE/DIFF text formats at the end of W5; after that, a format change must update the golden tests in the same PR.
 
 ## Validate your work
 - `cmake --build build && ctest --test-dir build --output-on-failure` passes.

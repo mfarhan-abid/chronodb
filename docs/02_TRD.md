@@ -1,276 +1,344 @@
-# 02 — TRD: Technical Requirements Document — ChronoDB
+# 02 — TRD: Technical Requirements Document — ChronoDB (v2)
 
-The PRD says WHAT and WHY. This document says HOW. Requirement IDs (FR/NFR/AC) refer to `01_PRD.md`.
-Anything marked **OPEN** is a decision the team must make (with the mentor's help) and record in §11 before coding that part.
-Signatures in §5 are a **draft contract**: the team reviews them with the mentor, edits them, then freezes them (TRD gate).
+The PRD says WHAT and WHY; this document says HOW. IDs (FR/NFR/AC) refer to `01_PRD.md`.
+Anything marked **OPEN** is decided by the team (with the mentor) and recorded in §11 before that part is coded.
+Signatures in §5 are a **draft contract**: review them with the mentor, edit, then freeze them (TRD gate).
 
 ## 1. Purpose and scope
-In scope: data structures, module boundaries, interfaces, complexity targets, memory ownership, error handling, build, and validation for a single-process C++17 CLI.
-Out of scope: changing product behaviour (go back to the PRD for that).
+Data structures, module boundaries, interfaces, complexity targets, memory ownership, error handling, build, and validation for a single-process C++17 CLI. Product behaviour changes go back to the PRD.
 
 ## 2. Architecture
+Three layers. The **core** is pure data structures and never prints. The **insight layer** reads the core (and receives trace events) and turns it into pictures and numbers. The **interface layer** owns all input/output.
 
 ```
-            stdin / demo file
-                   |
-            +--------------+
-            | CommandParser|   tokenises a line, validates arguments, prints results
-            +------+-------+
-                   | calls
-            +------v-------+
-            |   ChronoDB   |   facade: one method per command, owns everything below
-            +--+--+--+--+--+
-     +---------+  |  |  +-------------------+
-     |            |  |                      |
-+----v-----+ +----v--v------+  +------------v--+  +-------------+
-|Transaction| | VersionTable |  |  HashTable    |  |  ChangeLog   |
-| Manager   | | v0..vH:      |  | head key->val |  | key -> events|
-| (Stack of | | root,author, |  | (fast GET)    |  | (HISTORY,    |
-|  staged   | | msg, time    |  +---------------+  |  BLAME)      |
-|  ops)     | +------+-------+                     +-------------+
-+-----+-----+        | roots
-      |       +------v--------------------------+
-      +------>|  PersistentAVL (pure functions) |----> Diff (two-tree walk)
-              |  insert / remove / get / range  |
-              +------+--------------------------+
-                     | allocates immutable nodes
-              +------v------+
-              |  NodePool   |  owns every AVLNode, frees all in destructor (D-03)
-              +-------------+
-Shared utilities: DynamicArray<T>, Stack<T> (our own)
+ ┌───────────────────────────── INTERFACE LAYER ─────────────────────────────┐
+ │  main.cpp (banner, REPL)   CommandParser (tokens, version refs, HELP)      │
+ │  Suggest (edit distance)   Ansi (colours on/off)   Demo (story runner)     │
+ └───────────────┬───────────────────────────────────────────────────────────┘
+                 │ calls
+ ┌───────────────▼───────────── ChronoDB facade ─────────────────────────────┐
+ │ one method per command · keeps invariants H-1 (hash = head) and S-1 (seals)│
+ └──┬──────────┬───────────┬───────────┬──────────┬──────────┬────────────────┘
+    │          │           │           │          │          │
+ ┌──▼───┐ ┌────▼─────┐ ┌───▼────┐ ┌────▼────┐ ┌───▼────┐ ┌───▼──────┐   INSIGHT LAYER
+ │Trans-│ │Version-  │ │Hash-   │ │Change-  │ │UndoRedo│ │TreePrinter│  (read-only)
+ │action│ │Table     │ │Table   │ │Log      │ │(2 stks)│ │Exporter   │
+ │Mgr   │ │roots,meta│ │head k→v│ │key→event│ └────────┘ │HashViz    │
+ │(Stack│ │seals,time│ │+ tags  │ └─────────┘            │Stats      │
+ │ ops) │ │binary srch│ └───────┘                        └─────┬─────┘
+ └──┬───┘ └────┬─────┘                                         │ reads
+    │          │ roots                                         │
+    │   ┌──────▼──────────────────────────────┐   TraceSink*   │
+    └──►│ PersistentAVL (pure functions)      │◄───────────────┤ (events → TRACE text)
+        │ insert / markDeleted / get / range  │                │
+        │ prefix  ·  Diff (two-stack walk)    │◄───────────────┘
+        └──────┬──────────────────────────────┘
+               │ allocates immutable nodes (with Merkle hash, bornIn)
+        ┌──────▼──────┐     ┌────────────┐
+        │  NodePool   │     │ PointerSet │ (open addressing; used by TREE --compare,
+        │  (arena)    │     │            │  EXPORT, VERIFY ALL)
+        └─────────────┘     └────────────┘
+ Shared utilities: DynamicArray<T>, Stack<T>, Merkle (FNV-1a 64), Clock
 ```
-
-Synchronous, single-threaded. No module except `CommandParser`/`main` touches `std::cin`/`std::cout`.
+Single-threaded and synchronous. Only the interface layer touches `std::cin`/`std::cout`; insight modules write to an `std::ostream&` they are given.
 
 ## 3. Technology decisions
 | Area | Choice | Why |
 |---|---|---|
-| Language | C++17 | Course language; `std::string`, `std::chrono`, structured bindings |
-| Build | CMake ≥ 3.16 + Ninja (or VS generator) | One command on Windows/macOS/Linux; VS Code CMake Tools integration |
-| Compiler | g++ ≥ 9 (MinGW-w64 UCRT64 on Windows) or Apple clang / MSVC 2019+ | Free, standard |
-| Tests | Own `TestFramework.h` (CHECK macros) + CTest | No third-party libraries (NFR-04) |
-| Leak check | Windows: Dr. Memory; macOS: `leaks --atExit`; Linux/WSL: Valgrind or `-fsanitize=address` | NFR-03 |
-| External libraries | **None** | Course constraint |
+| Language | C++17 | Course language |
+| Build | CMake ≥ 3.16 + Ninja | One command on macOS/Windows/Linux; VS Code CMake Tools |
+| Compiler | Apple clang (macOS), g++ ≥ 9 (MinGW-w64 UCRT64 / Linux), MSVC 2019+ | Free, standard |
+| Tests | Own `TestFramework.h` + CTest | No third-party libraries |
+| Colours | ANSI escape codes through our `Ansi` helper | Plain `std::cout`, no library |
+| Pictures | Graphviz `.dot` text + self-written HTML/SVG | Plain file output; Graphviz is optional, only for viewing |
+| Leak check | macOS `leaks`; Windows Dr. Memory; Linux Valgrind / ASan | NFR-03 |
+| Third-party libraries | **None** | Course rule |
 
 ## 4. Repository layout
 ```
-final dsa project/                (git repo "chronodb")
-├─ CLAUDE.md                      mentor rules (auto-loaded by Claude Code)
-├─ README.md                      build/run instructions, member-module table
-├─ CMakeLists.txt
-├─ .gitignore                     build/, *.exe, .DS_Store (.vscode/settings.json IS committed: no personal paths)
-├─ .vscode/                       settings.json, launch.json, extensions.json (shared)
-├─ docs/                          00..07, PROPOSAL.md, MENTOR_BRIEF.md
+final dsa project/                 (git repo "chronodb")
+├─ CLAUDE.md  README.md  CMakeLists.txt  .gitignore
+├─ .vscode/                        extensions.json, settings.json, launch.json
+├─ docs/                           00..08, PROPOSAL.md, MENTOR_BRIEF.md
 ├─ include/chronodb/
-│   ├─ DynamicArray.h             template, header-only
-│   ├─ Stack.h                    template, header-only
-│   ├─ AVLNode.h
-│   ├─ NodePool.h
-│   ├─ PersistentAVL.h
-│   ├─ Diff.h
-│   ├─ VersionTable.h
-│   ├─ HashTable.h
-│   ├─ ChangeLog.h
-│   ├─ TransactionManager.h
-│   ├─ ChronoDB.h
-│   └─ CommandParser.h
-├─ src/                           one .cpp per header above (except templates) + main.cpp
-├─ tests/
-│   ├─ TestFramework.h
-│   ├─ test_main.cpp
-│   └─ test_dynamic_array.cpp, test_stack.cpp, test_avl.cpp, test_persistence.cpp,
-│      test_hash_table.cpp, test_version_table.cpp, test_transactions.cpp,
-│      test_range.cpp, test_diff.cpp, test_history_blame.cpp, test_cli.cpp
+│   ├─ DynamicArray.h  Stack.h            (templates, header-only)
+│   ├─ AVLNode.h  NodePool.h  PointerSet.h  Merkle.h
+│   ├─ Trace.h                            (TraceSink interface + TraceEvent)
+│   ├─ PersistentAVL.h  Diff.h
+│   ├─ VersionTable.h  Clock.h  HashTable.h  ChangeLog.h
+│   ├─ TransactionManager.h  UndoRedo.h
+│   ├─ TreePrinter.h  Exporter.h  HashViz.h  Stats.h
+│   ├─ Ansi.h  Suggest.h  Demo.h
+│   └─ ChronoDB.h  CommandParser.h
+├─ src/                            one .cpp per non-template header + main.cpp
+├─ tests/                          TestFramework.h, test_main.cpp, test_*.cpp (see 05_Testing.md)
 ├─ bench/benchmark.cpp
-├─ demo/student_marks.txt
+├─ demo/story.txt                  guided story (DEMO)  ·  demo/quick.txt (RUN smoke test)
+├─ exports/                        EXPORT output goes here (git-ignored)
 └─ report/REPORT_OUTLINE.md
 ```
 
 ## 5. Components and interfaces (draft contract)
 
-### 5.1 DynamicArray<T>, Stack<T>  (owner: see plan)
+### 5.1 DynamicArray<T>, Stack<T>
 ```cpp
-template <typename T> class DynamicArray {
-public:
-    void push_back(const T& x);  T& operator[](size_t i);  const T& operator[](size_t i) const;
-    size_t size() const;  bool empty() const;  void clear();
-    // rule of three (or five): copy ctor, copy assignment, destructor
+template <typename T> class DynamicArray { public:
+    void push_back(const T&);  void pop_back();  T& operator[](size_t);  const T& operator[](size_t) const;
+    T& back();  size_t size() const;  bool empty() const;  void clear();   // + rule of three
 };
-template <typename T> class Stack {
-public:
-    void push(const T& x);  void pop();  T& top();  bool empty() const;  size_t size() const;
+template <typename T> class Stack { public:
+    void push(const T&);  void pop();  T& top();  const T& top() const;  bool empty() const;  size_t size() const;  void clear();
 };
 ```
-Growth: double capacity when full (amortised O(1) push).
 
-### 5.2 AVLNode and NodePool
+### 5.2 AVLNode, NodePool, Merkle
 ```cpp
-struct AVLNode {                 // immutable after construction
-    const std::string key;
-    const std::string value;
-    const bool        deleted;   // tombstone flag (D-04 Plan A)
+struct AVLNode {                       // immutable after construction
+    const std::string key, value;
+    const bool        deleted;         // tombstone (D-04)
     const AVLNode* const left;
     const AVLNode* const right;
     const int         height;
+    const int         bornIn;          // version that created this node (for TRACE/TREE)
+    const uint64_t    hash;            // Merkle hash of this subtree (D-12)
 };
-class NodePool {                 // D-03: arena — owns every node
-public:
-    const AVLNode* make(const std::string& k, const std::string& v, bool deleted,
-                        const AVLNode* l, const AVLNode* r);   // computes height
-    size_t allocated() const;    // for STATS and the benchmark
-    ~NodePool();                 // deletes every node it ever made
-    // non-copyable
-};
-```
-`const` members make "never mutate a node" a compile error, not a promise.
-
-### 5.3 PersistentAVL (free functions; nothing here owns memory)
-```cpp
-struct KeyValue { std::string key, value; };   // added at T-00 (was used but never defined)
-namespace pavl {
-const AVLNode* insert(NodePool&, const AVLNode* root, const std::string& key, const std::string& val);
-const AVLNode* markDeleted(NodePool&, const AVLNode* root, const std::string& key, bool& found); // Plan A
-const AVLNode* removeReal(NodePool&, const AVLNode* root, const std::string& key, bool& found);  // Plan B, stretch
-bool get(const AVLNode* root, const std::string& key, std::string& out);   // false if absent or tombstone
-void range(const AVLNode* root, const std::string& lo, const std::string& hi,
-           DynamicArray<KeyValue>& out);                                     // live keys only, sorted
-int  height(const AVLNode* n);   int balanceFactor(const AVLNode* n);
+namespace merkle {
+uint64_t fnv1a(const std::string& bytes, uint64_t seed = 14695981039346656037ULL);  // T-00 fix: the draft dropped the last digit of the 64-bit offset basis
+uint64_t nodeHash(const std::string& key, const std::string& value, bool deleted,
+                  uint64_t leftHash, uint64_t rightHash);           // leaf child hash = 0
+uint64_t seal(uint64_t prevSeal, uint64_t rootHash, const std::string& author,
+              const std::string& message, long long time);
 }
+class NodePool { public:               // D-03 arena: owns every node
+    const AVLNode* make(const std::string& k, const std::string& v, bool deleted,
+                        const AVLNode* l, const AVLNode* r, int bornIn);  // computes height + hash
+    size_t allocated() const;
+    ~NodePool();                       // non-copyable
+};
 ```
-Rule: insert returns a NEW root; the old root and every node reachable from it are unchanged. Rotations build new nodes.
 
-### 5.4 VersionTable
+### 5.3 Trace events (keeps the core pure)
 ```cpp
-struct VersionInfo { const AVLNode* root; std::string author; std::string message; long long timestamp; };
-class VersionTable {
-public:
-    VersionTable();                                   // creates v0: root = nullptr, author "system"
-    int  commit(const AVLNode* root, const std::string& author, const std::string& msg); // returns new id
-    bool exists(int v) const;
-    const AVLNode* rootOf(int v) const;               // precondition exists(v)
+struct TraceEvent { enum Kind { COMPARE, GO_LEFT, GO_RIGHT, COPY, CREATE, IMBALANCE,
+                                ROTATE_LL, ROTATE_RR, ROTATE_LR, ROTATE_RL, TOMBSTONE, DONE } kind;
+                    std::string key; int balance; int nodesCreated; };
+class TraceSink { public: virtual ~TraceSink() = default; virtual void on(const TraceEvent&) = 0; };
+```
+Core functions take `TraceSink* trace = nullptr`. When it is null nothing happens (zero cost apart from one pointer check). The CLI's sink turns events into the coloured TRACE lines. It lives in `CommandParser` as the private class `CliTrace` (T-17); the PLAY loop also lives in `CommandParser.cpp` (T-19), because the CMake file has no separate source for either (decided at T-00).
+
+### 5.4 PersistentAVL and PointerSet
+```cpp
+struct KeyValue { std::string key, value; };   // added at T-00 (used below but never defined)
+namespace pavl {
+const AVLNode* insert(NodePool&, const AVLNode* root, const std::string& key, const std::string& val,
+                      int bornIn, TraceSink* trace = nullptr);
+const AVLNode* markDeleted(NodePool&, const AVLNode* root, const std::string& key, int bornIn,
+                           bool& found, TraceSink* trace = nullptr);
+bool   get(const AVLNode* root, const std::string& key, std::string& out);     // false if absent/tombstone
+void   range(const AVLNode* root, const std::string& lo, const std::string& hi, DynamicArray<KeyValue>& out);
+void   prefix(const AVLNode* root, const std::string& prefix, DynamicArray<KeyValue>& out);   // KEYS
+size_t liveCount(const AVLNode* root);         // O(n); STATS keeps a running counter instead
+int    height(const AVLNode*);  int balanceFactor(const AVLNode*);
+}
+class PointerSet { public:             // open addressing + linear probing (contrast with HashTable's chaining)
+    bool insert(const void* p);        // false if already present
+    bool contains(const void* p) const;
+    size_t size() const;  void clear();
+};
+```
+
+### 5.5 VersionTable and Clock
+```cpp
+struct VersionInfo { const AVLNode* root; std::string author, message; long long time;
+                     size_t liveKeys; size_t newNodes; int parent; uint64_t rootHash, seal; };
+class VersionTable { public:
+    VersionTable();                                     // v0: empty, author "system", seal = merkle::seal(0, 0, ...)
+    int  commit(const AVLNode* root, const std::string& author, const std::string& msg,
+                long long time, size_t liveKeys, size_t newNodes);   // computes rootHash + seal
+    bool exists(int v) const;   int head() const;   const AVLNode* rootOf(int v) const;
     const VersionInfo& info(int v) const;
-    int  head() const;                                // latest version id
+    int  atOrBefore(long long time) const;              // binary search on time; -1 if before v1 (D-13)
+    int  firstBrokenSeal() const;                       // VERIFY ALL; -1 if intact
+#ifdef CHRONODB_DEMO_TOOLS
+    void forgeRootForDemo(int v, const AVLNode* forged);  // TAMPER: swaps the root, does NOT re-seal
+#endif
+};
+class Clock { public:
+    long long now();                    // real time, or the simulated time (+60 s per change)
+    void setFixed(long long t);  void useReal();  bool isFixed() const;
+    static bool parse(const std::string& text, long long& out);       // "YYYY-MM-DD HH:MM"
+    static std::string format(long long t);
 };
 ```
-ROLLBACK vN = `commit(rootOf(N), author, "rollback to vN")` — O(1) besides the hash-table update.
+Times must be non-decreasing for the binary search: with the real clock this holds naturally; `CLOCK` refuses to go back in time (`✖ clock cannot move backwards`).
 
-### 5.5 HashTable (head fast path) and ChangeLog
+### 5.6 HashTable, ChangeLog, tags
 ```cpp
-class HashTable {                 // D-10: separate chaining, FNV-1a, max load 0.75, double + rehash
-public:
-    void put(const std::string& key, const std::string& val);
-    bool get(const std::string& key, std::string& out) const;
-    bool erase(const std::string& key);
-    void clear();  size_t size() const;  double loadFactor() const;
+class HashTable { public:              // D-10: separate chaining, FNV-1a, resize ×2 at load 0.75
+    void put(const std::string& k, const std::string& v);  bool get(const std::string& k, std::string& out) const;
+    bool erase(const std::string& k);  void clear();  size_t size() const;  size_t bucketCount() const;
+    double loadFactor() const;  size_t longestChain() const;
+    size_t chainLength(size_t bucket) const;  void bucketKeys(size_t bucket, DynamicArray<std::string>& out) const; // HASHVIZ
 };
-struct ChangeEvent { int version; std::string value; bool deleted; };
-class ChangeLog {                 // D-09 (OPEN): per-key list of events
-public:
-    void record(const std::string& key, int version, const std::string& value, bool deleted);
-    void history(const std::string& key, DynamicArray<ChangeEvent>& out) const;   // oldest first
-    bool last(const std::string& key, ChangeEvent& out) const;                     // for BLAME
+struct ChangeEvent { int version; std::string value; bool deleted; std::string cause; }; // cause: SET/DEL/ROLLBACK/UNDO/REDO
+class ChangeLog { public:              // D-09: per-key list of events
+    void record(const std::string& key, const ChangeEvent& ev);
+    void history(const std::string& key, DynamicArray<ChangeEvent>& out) const;
+    bool last(const std::string& key, ChangeEvent& out) const;
 };
 ```
-Invariant **H-1**: after every completed command, for every key k, `HashTable.get(k)` equals `pavl::get(rootOf(head), k)`.
+Tags: a second `HashTable` instance mapping tag name → version number (as text). There is no separate structure on purpose: it shows the hash table is reusable.
+ROLLBACK/UNDO/REDO/CHECKOUT log events only for keys whose value actually changed, found with **Diff(old head, new head)**. This is the same diff used for the hash-table update (D-05).
 
-### 5.6 Diff
+### 5.7 Diff
 ```cpp
 struct Change { enum Kind { ADDED, REMOVED, CHANGED } kind; std::string key, oldValue, newValue; };
-void diff(const AVLNode* a, const AVLNode* b, DynamicArray<Change>& out);   // sorted by key
+struct DiffStats { size_t visited, totalA, totalB, skippedByPointer, skippedByHash; };
+void diff(const AVLNode* a, const AVLNode* b, DynamicArray<Change>& out, DiffStats& stats);
 ```
-Approach: two in-order iterators driven by our own `Stack<const AVLNode*>`, merged by key like merging two sorted lists. When both iterators are about to descend into the **same pointer**, that whole subtree is identical, so both skip it. Tombstones count as "absent".
-Honest complexity: O(n) worst case (e.g. after many rotations or after ROLLBACK to a distant version); much less when few keys changed and shapes still share subtrees. The report must say exactly this.
+Two in-order iterators on our own `Stack<const AVLNode*>`, merged by key. When both sides are about to enter the same pointer (or, D-12, subtrees with equal Merkle hash **and** equal key range), skip the whole subtree. Tombstones count as absent. Worst case O(n), and the stats line makes that visible.
 
-### 5.7 TransactionManager
+### 5.8 TransactionManager and UndoRedo
 ```cpp
 struct StagedOp { enum Kind { SET, DEL } kind; std::string key, value; };
-class TransactionManager {
-public:
-    bool begin();                        // false if already open (no nesting, D-06)
-    bool isOpen() const;
-    void stage(const StagedOp& op);
-    void takeAll(DynamicArray<StagedOp>& outInOrder);   // used by COMMIT; empties the stack
-    void abort();                        // discards staged ops; touches nothing else
+class TransactionManager { public:
+    bool begin();  bool isOpen() const;  size_t staged() const;
+    void stage(const StagedOp&);  void takeAll(DynamicArray<StagedOp>& outInOrder);  void abort();
+};
+class UndoRedo { public:               // D-15: two stacks of version ids
+    void recordChange(int previousHead);       // push to undo, clear redo
+    bool canUndo() const;  bool canRedo() const;
+    int  undo(int currentHead);                 // returns target version, moves current to redo
+    int  redo(int currentHead);                 // returns target version, moves current to undo
 };
 ```
-Note for the owner: a stack gives ops back in reverse (LIFO). Think about which order COMMIT must apply them in and why it matters for `SET a 1; SET a 2`.
 
-### 5.8 ChronoDB facade and CommandParser
+### 5.9 Insight layer (read-only)
+```cpp
+class TreePrinter { public:
+    TreePrinter(const Ansi&, size_t maxNodes = 63);
+    void print(std::ostream&, const AVLNode* root) const;
+    void printCompare(std::ostream&, const AVLNode* root, const AVLNode* other,
+                      size_t& newCount, size_t& sharedCount) const;   // PointerSet of 'other'
+};
+namespace exporter {
+bool toDot (const std::string& path, const AVLNode* a, int va, const AVLNode* b, int vb);
+bool toHtml(const std::string& path, const AVLNode* a, int va, const AVLNode* b, int vb);
+}
+void hashViz(std::ostream&, const HashTable&, const Ansi&);
+struct StatsReport { int versions; size_t liveKeys, nodesAllocated, copyEverythingNodes;
+                     size_t hashSize, buckets, longestChain; double loadFactor; };
+```
+EXPORT layout idea for HTML (owner designs it): x = in-order position among the union of nodes, y = depth, shared nodes drawn once, two root labels. The `.dot` file needs no layout, because Graphviz does it.
+
+### 5.10 Interface layer
+```cpp
+class Ansi { public: explicit Ansi(bool on);  void set(bool on);  bool on() const;
+    std::string green(const std::string&) const;  /* red, yellow, grey, cyan, bold */
+    std::string okMark() const;  std::string errMark() const;  std::string arrow() const;  std::string dot() const; };  // added at T-00: ✔/OK, ✖/ERR, →/->, · / |
+namespace suggest {
+size_t editDistance(const std::string& a, const std::string& b);      // DP, O(|a|·|b|)
+bool   closest(const std::string& word, const char* const* commands, size_t n, std::string& out); // ≤ 2 edits
+}
+class Demo { public: Demo(CommandParser&, std::istream& keyboard);
+    bool run(const std::string& file, std::ostream& out, bool pauses); };
+class CommandParser { public: CommandParser(ChronoDB&, Ansi&);
+    bool execute(const std::string& line, std::ostream& out);   // false on EXIT
+    std::string prompt() const; };
+```
+
+### 5.11 ChronoDB facade
 ```cpp
 struct Status { bool ok; std::string message; };
-class ChronoDB {
-public:
-    Status set(const std::string& k, const std::string& v);
-    Status del(const std::string& k);
-    bool   get(const std::string& k, std::string& out) const;              // hash fast path
-    Status getAt(const std::string& k, int version, std::string& out, bool& found) const;
-    Status range(const std::string& lo, const std::string& hi, int version, DynamicArray<KeyValue>& out) const; // version -1 = head
-    Status diff(int a, int b, DynamicArray<Change>& out) const;
-    Status rollback(int v);
+class ChronoDB { public:
+    // core
+    Status set(const std::string& k, const std::string& v);   Status del(const std::string& k);
+    bool   get(const std::string& k, std::string& out) const;
+    Status getAt(const std::string& k, const std::string& ref, std::string& out, bool& found) const;
+    Status range(const std::string& lo, const std::string& hi, const std::string& ref, DynamicArray<KeyValue>& out) const;
+    Status keys(const std::string& prefix, DynamicArray<KeyValue>& out) const;
+    Status diff(const std::string& refA, const std::string& refB, DynamicArray<Change>& out, DiffStats& st) const;
+    Status rollback(const std::string& ref);   Status undo();   Status redo();
     Status begin();  Status commit(const std::string& msg);  Status abort();
     Status history(const std::string& k, DynamicArray<ChangeEvent>& out) const;
     Status blame(const std::string& k, ChangeEvent& ev, VersionInfo& info) const;
-    void   setAuthor(const std::string& a);
-    int    head() const;  size_t nodeCount() const;
-    const VersionInfo& versionInfo(int v) const;   // added at T-00: needed by LOG (FR-12)
-    size_t keyCount() const;                       // added at T-00: needed by STATS (FR-14)
+    Status tag(const std::string& ref, const std::string& name, bool force);
+    Status verify(const std::string& refOrAll, int& firstBroken) const;
+    Status tamper(const std::string& k, const std::string& v, const std::string& ref);   // demo builds only
+    Status resolve(const std::string& ref, int& version) const;   // vN, @vN, @tag, @"time", @head
+    // settings / insight
+    void setAuthor(const std::string&);  void setTrace(TraceSink*);  Clock& clock();
+    const VersionTable& versions() const;  const HashTable& table() const;  StatsReport stats() const;
+    const HashTable& tags() const;      // added at T-00: TAGS, tags in LOG and the prompt (FR-21/27)
+    size_t stagedCount() const;         // added at T-00: prompt "tx 3 staged" (FR-27)
+    // stretch (FR-29)
+    Status branch(const std::string& name, const std::string& ref);  Status checkout(const std::string& name);
 };
-class CommandParser { public: explicit CommandParser(ChronoDB&); bool execute(const std::string& line, std::ostream& out); // false on EXIT
-                      std::string prompt() const; };   // added at T-00: "chronodb[vN]> " / "chronodb[vN*]> " (PRD §11)
 ```
-CLI syntax: `SET k v`, `GET k [@vN]`, `DEL k`, `RANGE lo hi [@vN]`, `DIFF vA vB`, `ROLLBACK vN`, `BEGIN`, `COMMIT ["message"]`, `ABORT`, `HISTORY k`, `BLAME k`, `AUTHOR name`, `LOG`, `STATS`, `RUN file`, `HELP`, `EXIT`. Commands are case-insensitive; keys and values are case-sensitive; double quotes allow spaces in values/messages.
 
-## 6. Complexity targets (verify against code before the report)
-n = live keys, H = tree height ≤ 1.44·log₂(n+2), V = versions, k = results, c = changes for a key.
+## 6. Complexity targets (verify against the code before the report)
+n = keys in the tree (including tombstones), H ≤ 1.44·log₂(n+2), V = versions, k = results, c = changes to one key, d = keys that differ, L = key length, C = number of commands.
 | Operation | Time | New space | Note |
 |---|---|---|---|
-| SET / DEL (tombstone) | O(log n) | O(log n) nodes | path copy + ≤ 2 rotations, each creates new nodes |
-| GET head | O(1) avg, O(n) worst | 0 | worst case: all keys collide in one chain |
-| GET @vN | O(log n) | 0 | +O(1) version lookup |
-| RANGE | O(log n + k) | O(k) output | pruning both sides; tombstones visited but not output (Plan A cost) |
-| DIFF | O(n) worst; ~O(d·log n) when d keys changed and subtrees still shared | O(H) stacks + output | do NOT claim "always proportional to changes" |
-| ROLLBACK | O(1) for the version + cost of hash update (D-05) | O(1) | |
-| COMMIT of m ops | O(m log n) | O(m log n) | |
-| ABORT | O(m) | 0 | staged ops dropped |
-| HISTORY | O(c) with change list; O(V log n) by scanning versions | | D-09 |
-| BLAME | O(1) with change list (last event) | | |
-| Copy-everything baseline | O(n) per update | O(n) per update | for the benchmark only |
-
-Tombstone cost (Plan A): deleted keys stay in the tree, so n means "keys ever inserted", and searches/ranges walk past dead nodes.
+| SET / DEL | O(log n) (×L for comparisons) | O(log n) nodes | Merkle hash adds O(1) + O(L) per new node |
+| GET head | O(1) average, O(n) worst | 0 | worst case: every key in one chain |
+| GET @vN | O(log n) | 0 | |
+| GET @tag | O(1) average + O(log n) | 0 | |
+| GET @"time" | **O(log V)** binary search + O(log n) | 0 | |
+| RANGE / KEYS prefix | O(log n + k) | O(k) | pruning; tombstones visited but not output |
+| DIFF | O(n) worst; about O(d·log n) when subtrees are still shared | O(H) stacks | stats line shows the real count |
+| ROLLBACK / UNDO / REDO | O(1) for the version + D-05 hash update | 0 nodes | |
+| COMMIT of m ops / ABORT | O(m log n) / O(m) | O(m log n) / 0 | |
+| HISTORY / BLAME | O(c) / O(1) | | change log |
+| TREE | O(n) (capped at 63 nodes printed) | O(H) | |
+| TREE --compare, EXPORT | O(n_A + n_B) expected | O(n_A) PointerSet | |
+| PLAY a..b | Σ O(n_i) | | |
+| VERIFY vN | O(n) recompute | | |
+| VERIFY ALL | O(V + U) where U = unique nodes over all versions | O(U) PointerSet | without the set it would be O(V·n) |
+| HASHVIZ | O(buckets + n) | | |
+| Did you mean | O(C·L²) | O(L²) or O(L) | edit-distance DP |
+| STATS | O(1) | | counters kept at every commit |
+| Copy-everything baseline | O(n) per update | O(n) per update | STATS counts Σ liveKeys(v) |
 
 ## 7. Memory ownership (D-03)
-Options the mentor must teach (MENTOR_BRIEF 3.2): reference counting, arena, mark-and-sweep pass.
-Proposed: **arena (`NodePool`)**. Reasoning: history is never erased, so nearly every node stays reachable from some version until the program ends. Only aborted-transaction nodes and temporary copies become garbage; the arena frees them at exit. Cost: that garbage is not reclaimed during the run (bounded by work done). Ref-counting would reclaim it but costs a counter per node, updates on every share, and careful code on every path. Leak check proves "no leaks" at exit (AC-12).
+Options to teach: reference counting, arena, mark-and-sweep. Proposed: **arena (`NodePool`)**. History is never erased, so nearly every node stays reachable until exit. Only aborted-transaction nodes, temporary rotation copies and TAMPER's forged nodes become garbage, and the arena frees them at exit. PointerSet, DynamicArray, Stack and HashTable each own their own memory (rule of three).
 
 ## 8. Non-functional design
-- Performance: 100,000 SETs must finish in seconds on a laptop (Release build). Benchmark measures time and node count.
-- Robustness: every parser path validates argument count and version format (`@v12`, `v12`); nothing throws past `main`.
-- Maintainability: one class per file, header doc comments with complexity, task IDs in commits.
+- Performance: 100,000 SETs in seconds (Release build). TRACE and colour are off in the benchmark.
+- Robustness: the parser validates argument counts and version references; nothing throws past `main`.
+- Deterministic tests: `CLOCK` fixed, `COLOR OFF`, fixed random seed.
+- Maintainability: one class per file; every public function has a complexity comment.
 
 ## 9. Error handling
-All user-facing errors are `Status{false, "ERR ..."}` produced by `ChronoDB`, printed by `CommandParser`. Exact messages are in PRD §14. Internal invariant violations use `assert` in Debug builds.
+User errors are `Status{false, "<message>"}` from `ChronoDB`. `CommandParser` adds `✖`/`ERR` and colour. Messages are listed in PRD §14. Internal invariants use `assert` (Debug builds).
 
 ## 10. Validation strategy
-Unit tests per module, integration tests through `ChronoDB`, end-to-end tests through `CommandParser` with string streams, randomised persistence test (AC-03), hash-consistency test (AC-11), leak check (AC-12), benchmark (G-2, G-3). Details in `05_Testing.md`.
+Unit tests per module, integration tests through `ChronoDB`, end-to-end tests through `CommandParser` (COLOR OFF, fixed CLOCK) comparing exact text, randomised persistence + VERIFY test (AC-03), hash consistency (AC-11), golden-text tests for TREE/TRACE (AC-15/16), leak check, benchmark. See `05_Testing.md`.
 
 ## 11. Decision records
 Format: Decision / Status / Context / Options / Choice and rationale / Trade-offs / Open questions.
-
-| ID | Decision | Status | Choice (proposed) |
+| ID | Decision | Status | Choice |
 |---|---|---|---|
-| D-01 | Value type | proposed | `std::string` (ints stored as text) |
-| D-02 | Key ordering | proposed | `std::string` `<` (byte order) |
-| D-03 | Node memory ownership | proposed | Arena `NodePool` (§7) |
-| D-04 | Deletion | decided | Plan A tombstone now; Plan B real persistent delete is stretch |
-| D-05 | Hash table update on ROLLBACK | **OPEN** | Options: rebuild from tree O(n), or apply DIFF(head, target) O(changes) typical / O(n) worst. Decide with mentor. |
-| D-06 | Transactions | proposed | One COMMIT = one version; no nesting. **OPEN**: should GET inside a txn see staged values? |
-| D-07 | `std::vector` inside core | proposed | Not used; own `DynamicArray` until instructor confirms |
-| D-08 | SET to identical value | proposed | Still creates a version (honest audit log) |
-| D-09 | HISTORY data | **OPEN** | Scan all versions O(V log n) vs per-key change list O(c). Recommended: change list. |
-| D-10 | Hash collisions | proposed | Separate chaining, FNV-1a 64-bit, resize ×2 at load 0.75 |
-| D-11 | Timestamps | proposed | `std::chrono::system_clock`, seconds since epoch, printed as local time |
+| D-01 | Value type | proposed | `std::string` |
+| D-02 | Key order | proposed | `std::string` `<` (byte order) |
+| D-03 | Node memory | proposed | Arena `NodePool` (§7) |
+| D-04 | Deletion | **decided** | Tombstones only. Real persistent delete is removed from scope and discussed in the report as an improvement |
+| D-05 | Hash table after ROLLBACK/UNDO/REDO | **OPEN** (recommended: apply Diff) | Rebuild O(n) vs apply Diff(head, target), O(d log n) typical / O(n) worst. Applying the diff also feeds the ChangeLog, so one mechanism does both |
+| D-06 | Transactions | proposed | One COMMIT = one version; no nesting. **OPEN**: should GET inside a transaction see staged values? |
+| D-07 | `std::vector` in core | proposed | Not used; own DynamicArray |
+| D-08 | SET to the same value | proposed | Still creates a version |
+| D-09 | HISTORY storage | proposed | Per-key change list, O(c) (instead of scanning versions, O(V log n)) |
+| D-10 | Hash collisions | proposed | Separate chaining, FNV-1a 64, ×2 at load 0.75 |
+| D-11 | Time source | proposed | `Clock`: real `system_clock` seconds, or a fixed simulated clock (+60 s per change) |
+| D-12 | Merkle hashing | proposed | FNV-1a 64 over (key, value, deleted, leftHash, rightHash). Diff may also skip on equal hash + equal key range. A hash collision chance of about 2⁻⁶⁴ is accepted and stated in the report (uncertain: FNV is not cryptographic, so it is "tamper-evident against accidents and naive forgery", not secure against a determined attacker) |
+| D-13 | Time query rule | proposed | "latest version with time ≤ t"; time before v1 → error |
+| D-14 | Visual output | proposed | ANSI colours via `Ansi`; Unicode symbols only when colour is on; plain ASCII when off |
+| D-15 | Undo/redo semantics | proposed | Two stacks of version ids. UNDO/REDO each create one new version (like ROLLBACK). Any normal change clears redo. ROLLBACK counts as a normal change |
+| D-16 | Trace design | proposed | Observer interface `TraceSink*` passed into the core; null = off; never changes node counts |
+| D-17 | TAMPER | proposed | Only compiled with `CHRONODB_DEMO_TOOLS` (ON by default for the demo build, OFF for the release build). It forges new nodes and swaps a stored root without re-sealing. It never modifies an existing node, so there is no undefined behaviour |
+| D-18 | Branches (stretch) | proposed | `VersionInfo.parent`; branch name → head version in a HashTable; versions form a tree (DAG); UNDO stacks are per branch |
 
-Write the full record (all 7 fields) in this section when a decision changes from proposed/OPEN to decided.
+Write the full 7-field record here when a decision becomes **decided**.
 
 ## 12. Open questions
-Q-1 `std::vector` permission (instructor). Q-2 D-05. Q-3 D-06 read-your-writes. Q-4 D-09.
+Q-1 `std::vector` (instructor) · Q-2 D-05 · Q-3 D-06 read-your-writes · Q-4 how big a tree TREE should print by default (63 nodes proposed).

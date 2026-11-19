@@ -12,16 +12,20 @@ This repository follows the AI Engineering Handbook lifecycle (The Study Room, "
      Testing           -> docs/05_Testing.md          test plan, AC mapping
      Release readiness -> docs/06_Deployment.md       build, release tag, submission, viva
    Glossary            -> docs/07_Glossary.md
+   Demo story          -> docs/08_Demo_Story.md       "Who changed the mark?" + viva questions
 ```
+
+## What ChronoDB v2 is
+A time-travel key-value store that **shows its own data structures**: it draws the persistent AVL tree with new and shared nodes coloured, traces every rotation, exports a picture of two versions sharing memory, plays history as a time-lapse, keeps a live memory meter, and proves history is untampered with Merkle seals. Three layers: core (pure data structures), insight (read-only visualisers), interface (CLI, colours, story demo).
 
 ## Document status
 | Doc | Status | Owner of edits |
 |---|---|---|
 | PROPOSAL | Approved by course | Team |
-| 01_PRD | Draft v1 — team review needed | Team (all three) |
-| 02_TRD | Draft v1 — open decisions marked **OPEN** | Team, one decision owner each |
-| 03_Implementation_Plan | Draft v1 — owners are a proposal | Team |
-| 04–07 | Ready to use | Team |
+| 01_PRD | Draft v2 (features added; Plan B delete and save-to-disk removed) — team review needed | Team (all three) |
+| 02_TRD | Draft v2 — open decisions marked **OPEN** | Team, one decision owner each |
+| 03_Implementation_Plan | Draft v2 — 33 tasks, 8 weeks, owners are a proposal | Team |
+| 04–08 | Ready to use | Team |
 
 "Approved" here means the three members agreed in a meeting and wrote the date in the doc's review history. No document is approved just because it exists.
 
@@ -33,5 +37,5 @@ This repository follows the AI Engineering Handbook lifecycle (The Study Room, "
 ## Lifecycle gates we use
 1. **PRD gate** — every FR has an acceptance criterion; scope and exclusions are agreed.
 2. **TRD gate** — interface contract (TRD §5) agreed and signatures frozen; memory-ownership decision made.
-3. **Milestone gates** — each milestone in the plan ends with `ctest` passing on `main`.
-4. **Release gate** — all AC in the PRD verified, leak check clean, benchmark numbers in the report, tag `v1.0`.
+3. **Milestone gates** — each milestone in the plan ends with `ctest` passing on `main`. **M3 "core complete" must pass before any visual-layer work starts.**
+4. **Release gate** — all AC in the PRD verified, leak check clean, benchmark numbers in the report, story demo rehearsed, tag `v1.0`.
