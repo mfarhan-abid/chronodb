@@ -15,7 +15,6 @@ public:
 
 // Example test (pattern only) — NFR-08: TRACE never changes the number of nodes.
 TEST(node_count_same_trace_on_off) {
-    SKIP("enable when T-05 is done");
     NodePool withTrace, withoutTrace;
     CountingSink sink;
     const AVLNode* a = nullptr;

@@ -1,19 +1,118 @@
 #include "chronodb/PersistentAVL.h"
 
+// Persistent AVL tree with path copying.
+// T-05: insert, get, height, balanceFactor (+ trace events). T-06: markDeleted. T-07: range, prefix, liveCount.
+//
+// THE ONE RULE: an existing node is never modified (its fields are const). To "change" a tree we build new
+// nodes along the path from the root to the change and point them at the untouched subtrees, which are shared
+// with older versions. Every function returns a NEW root; the old root still describes the old version.
+//
+// Rotations follow the same rule: instead of re-wiring pointers in place (which would corrupt older versions that
+// share those nodes), each rotation builds the 2 or 3 nodes of the rotated shape from scratch. The path copies
+// that a rotation replaces become unreachable garbage; the NodePool frees them at exit (D-03).
+
 namespace pavl {
+
+namespace {
+
+void emit(TraceSink* trace, TraceEvent::Kind kind, const std::string& key, int balance = 0, int nodesCreated = 0) {
+    if (trace != nullptr) trace->on(TraceEvent{kind, key, balance, nodesCreated});
+}
+
+// A new node with n's key/value/deleted flag but new children. O(1) + hashing.
+const AVLNode* copyWith(NodePool& pool, const AVLNode* n, const AVLNode* left, const AVLNode* right, int bornIn) {
+    return pool.make(n->key, n->value, n->deleted, left, right, bornIn);
+}
+
+// Restores the AVL property at z (|balance| <= 1) after one insert below it. z is already a fresh copy.
+// The four cases, drawn for the left side (RR and RL are the mirror images):
+//
+//   LL (z leans left, x leans left):          LR (z leans left, x leans right):
+//
+//          z               x                         z                 y
+//         /               / \                       /                 / \       .
+//        x       ->      a   z                     x        ->       x   z      .
+//       / \                 /                       \               / \ / \     .
+//      a   b               b                         y             .  b c  .    .
+//                                                   / \                         .
+//                                                  b   c                        .
+//
+// Single rotations build 2 new nodes, double rotations 3 (reported in the ROTATE_* trace event).
+const AVLNode* rebalance(NodePool& pool, const AVLNode* z, int bornIn, TraceSink* trace) {
+    const int bf = balanceFactor(z);
+    if (bf >= -1 && bf <= 1) return z;
+    emit(trace, TraceEvent::IMBALANCE, z->key, bf);
+
+    if (bf > 1) {
+        const AVLNode* x = z->left;
+        if (balanceFactor(x) >= 0) {                                         // LL: single right rotation
+            const AVLNode* newZ = copyWith(pool, z, x->right, z->right, bornIn);
+            const AVLNode* root = copyWith(pool, x, x->left, newZ, bornIn);
+            emit(trace, TraceEvent::ROTATE_LL, z->key, bf, 2);
+            return root;
+        }
+        const AVLNode* y = x->right;                                         // LR: double rotation
+        const AVLNode* newX = copyWith(pool, x, x->left, y->left, bornIn);
+        const AVLNode* newZ = copyWith(pool, z, y->right, z->right, bornIn);
+        const AVLNode* root = copyWith(pool, y, newX, newZ, bornIn);
+        emit(trace, TraceEvent::ROTATE_LR, z->key, bf, 3);
+        return root;
+    }
+
+    const AVLNode* x = z->right;
+    if (balanceFactor(x) <= 0) {                                             // RR: single left rotation
+        const AVLNode* newZ = copyWith(pool, z, z->left, x->left, bornIn);
+        const AVLNode* root = copyWith(pool, x, newZ, x->right, bornIn);
+        emit(trace, TraceEvent::ROTATE_RR, z->key, bf, 2);
+        return root;
+    }
+    const AVLNode* y = x->left;                                              // RL: double rotation
+    const AVLNode* newZ = copyWith(pool, z, z->left, y->left, bornIn);
+    const AVLNode* newX = copyWith(pool, x, y->right, x->right, bornIn);
+    const AVLNode* root = copyWith(pool, y, newZ, newX, bornIn);
+    emit(trace, TraceEvent::ROTATE_RL, z->key, bf, 3);
+    return root;
+}
+
+// Recursive path-copying insert. Returns the new root of this subtree. O(log n).
+const AVLNode* insertRec(NodePool& pool, const AVLNode* n, const std::string& key, const std::string& val,
+                         int bornIn, TraceSink* trace) {
+    if (n == nullptr) {                                                      // empty spot: the new leaf
+        emit(trace, TraceEvent::CREATE, key, 0, 1);
+        return pool.make(key, val, false, nullptr, nullptr, bornIn);
+    }
+    emit(trace, TraceEvent::COMPARE, n->key);
+    if (key < n->key) {
+        emit(trace, TraceEvent::GO_LEFT, n->key);
+        const AVLNode* newLeft = insertRec(pool, n->left, key, val, bornIn, trace);
+        emit(trace, TraceEvent::COPY, n->key, 0, 1);
+        return rebalance(pool, copyWith(pool, n, newLeft, n->right, bornIn), bornIn, trace);
+    }
+    if (n->key < key) {
+        emit(trace, TraceEvent::GO_RIGHT, n->key);
+        const AVLNode* newRight = insertRec(pool, n->right, key, val, bornIn, trace);
+        emit(trace, TraceEvent::COPY, n->key, 0, 1);
+        return rebalance(pool, copyWith(pool, n, n->left, newRight, bornIn), bornIn, trace);
+    }
+    // Same key: replace the value (this also revives a tombstone). The shape does not change, so no rebalance.
+    emit(trace, TraceEvent::COPY, n->key, 0, 1);
+    return pool.make(key, val, false, n->left, n->right, bornIn);
+}
+
+}  // namespace
 
 const AVLNode* insert(NodePool& pool, const AVLNode* root, const std::string& key, const std::string& val,
                       int bornIn, TraceSink* trace) {
-    // TODO(Hamza, T-05): recursive path-copying insert returning NEW nodes; rebalance with LL/RR/LR/RL rotations
-    // that build new nodes; never modify an existing node; send COMPARE/COPY/CREATE/ROTATE_* events to trace
-    // when it is not null (TRD §5.3–5.4, MENTOR_BRIEF 3.3, 3.13).
-    (void)pool; (void)key; (void)val; (void)bornIn; (void)trace;
-    return root;
+    const std::size_t before = pool.allocated();
+    const AVLNode* newRoot = insertRec(pool, root, key, val, bornIn, trace);
+    // DONE: nodesCreated = all nodes this insert allocated; balance carries the new tree height (see Trace.h).
+    emit(trace, TraceEvent::DONE, key, height(newRoot), static_cast<int>(pool.allocated() - before));
+    return newRoot;
 }
 
 const AVLNode* markDeleted(NodePool& pool, const AVLNode* root, const std::string& key, int bornIn,
                            bool& found, TraceSink* trace) {
-    // TODO(Hamza, T-06): path-copy down to key and replace it with a tombstone copy; found = false and return
+    // TODO(T-06): path-copy down to key and replace it with a tombstone copy; found = false and return
     // root unchanged if absent or already deleted (D-04).
     (void)pool; (void)key; (void)bornIn; (void)trace;
     found = false;
@@ -21,37 +120,43 @@ const AVLNode* markDeleted(NodePool& pool, const AVLNode* root, const std::strin
 }
 
 bool get(const AVLNode* root, const std::string& key, std::string& out) {
-    // TODO(Hamza, T-05): BST search by byte order (D-02); false for absent or tombstone.
-    (void)root; (void)key; (void)out;
+    const AVLNode* n = root;
+    while (n != nullptr) {                       // plain BST search by byte order (D-02); O(height) = O(log n)
+        if (key < n->key) {
+            n = n->left;
+        } else if (n->key < key) {
+            n = n->right;
+        } else {
+            if (n->deleted) return false;        // a tombstone means "absent in this version"
+            out = n->value;
+            return true;
+        }
+    }
     return false;
 }
 
 void range(const AVLNode* root, const std::string& lo, const std::string& hi, DynamicArray<KeyValue>& out) {
-    // TODO(Hamza, T-07): in-order traversal with pruning on both sides; skip tombstones; nothing if lo > hi (FR-05).
+    // TODO(T-07): in-order traversal with pruning on both sides; skip tombstones; nothing if lo > hi (FR-05).
     (void)root; (void)lo; (void)hi; (void)out;
 }
 
 void prefix(const AVLNode* root, const std::string& prefix, DynamicArray<KeyValue>& out) {
-    // TODO(Hamza, T-07): like range, pruning subtrees that cannot start with prefix (FR-23).
+    // TODO(T-07): like range, pruning subtrees that cannot start with prefix (FR-23).
     (void)root; (void)prefix; (void)out;
 }
 
 std::size_t liveCount(const AVLNode* root) {
-    // TODO(Hamza, T-07): count non-tombstone nodes (used in tests; STATS keeps a counter instead).
+    // TODO(T-07): count non-tombstone nodes (used in tests; STATS keeps a counter instead).
     (void)root;
     return 0;
 }
 
 int height(const AVLNode* n) {
-    // TODO(Hamza, T-05): 0 for nullptr, otherwise the stored height.
-    (void)n;
-    return 0;
+    return n == nullptr ? 0 : n->height;
 }
 
 int balanceFactor(const AVLNode* n) {
-    // TODO(Hamza, T-05): height(left) - height(right); 0 for nullptr.
-    (void)n;
-    return 0;
+    return n == nullptr ? 0 : height(n->left) - height(n->right);
 }
 
 }  // namespace pavl

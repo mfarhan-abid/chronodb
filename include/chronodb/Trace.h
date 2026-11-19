@@ -7,9 +7,9 @@
 struct TraceEvent {
     enum Kind { COMPARE, GO_LEFT, GO_RIGHT, COPY, CREATE, IMBALANCE,
                 ROTATE_LL, ROTATE_RR, ROTATE_LR, ROTATE_RL, TOMBSTONE, DONE } kind;
-    std::string key;
-    int balance;
-    int nodesCreated;
+    std::string key;        // the node involved (for DONE: the key that was inserted/deleted)
+    int balance;            // IMBALANCE/ROTATE_*: balance factor that broke; DONE: height of the new tree
+    int nodesCreated;       // CREATE/COPY: 1; ROTATE_*: nodes the rotation built (2 or 3); DONE: total for the operation
 };
 
 class TraceSink {
