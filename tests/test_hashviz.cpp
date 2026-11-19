@@ -6,7 +6,6 @@
 
 // Example test (pattern only) — chain lengths add up to the key count.
 TEST(chain_sum_equals_size) {
-    SKIP("enable when T-09 is done");
     HashTable h;
     for (int i = 0; i < 100; ++i) h.put("k" + std::to_string(i), "v");
     std::size_t sum = 0;

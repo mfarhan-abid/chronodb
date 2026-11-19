@@ -1,6 +1,6 @@
 #pragma once
 // HashTable — head key -> value fast path, and (second instance) tag name -> version.
-// Owner: Shivam (T-09). Contract: TRD §5.6. D-10: separate chaining, FNV-1a, x2 at load 0.75.
+// Task T-09. Contract: TRD §5.6. D-10: separate chaining, FNV-1a, x2 at load 0.75.
 // Invariant H-1: after every completed command, get(k) agrees with pavl::get(root of head, k).
 
 #include <cstddef>
@@ -50,5 +50,17 @@ public:
     void bucketKeys(std::size_t bucket, DynamicArray<std::string>& out) const;
 
 private:
-    // TODO(Shivam, T-09): buckets (array of chain heads), entry count, bucket count; hash with merkle::fnv1a.
+    struct Entry {                       // one link in a bucket's chain
+        std::string key, value;
+        Entry* next;
+    };
+
+    /// Bucket index of k: FNV-1a 64 masked to the (power-of-two) bucket count. O(L).
+    std::size_t indexOf(const std::string& k) const;
+    /// Doubles the bucket count and re-links every entry into its new bucket (no entry is copied). O(buckets + n).
+    void grow();
+
+    Entry** buckets = nullptr;           // array of chain heads (nullptr = empty bucket)
+    std::size_t nBuckets = 0;
+    std::size_t count = 0;
 };
