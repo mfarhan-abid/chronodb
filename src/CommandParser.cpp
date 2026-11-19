@@ -212,10 +212,45 @@ CommandParser::CommandParser(ChronoDB& database, Ansi& colours) : db(database), 
 }
 
 void CommandParser::CliTrace::on(const TraceEvent& event) {
-    // TODO(Hamza, T-17): turn each event into one TRACE line, e.g.
-    //   "→ compare 25k-0350 with 25k-0733 → go left (copy #1)", "→ balance factor at X = +2 → LL rotation (2 new nodes)",
-    //   and for DONE: "✔ vN created: X new nodes, Y shared, height H" (FR-16, AC-16). Use ansi->arrow() etc.
-    (void)event;
+    // Task T-17 (FR-16, D-16): one readable line per step of SET/DEL. The core only sends events; this prints them.
+    if (out == nullptr || ansi == nullptr) return;
+    std::ostream& o = *out;
+    const std::string a = ansi->arrow();
+    switch (event.kind) {
+        case TraceEvent::COMPARE: break;                                          // shown with the direction
+        case TraceEvent::GO_LEFT:  o << "  " << a << " at " << event.key << ": go left\n"; break;
+        case TraceEvent::GO_RIGHT: o << "  " << a << " at " << event.key << ": go right\n"; break;
+        case TraceEvent::CREATE:
+            o << "  " << a << ' ' << ansi->green("create leaf " + event.key) << " (new #" << ++copies << ")\n";
+            break;
+        case TraceEvent::COPY:
+            o << "  " << a << " copy " << event.key << " (new #" << ++copies << ")\n";
+            break;
+        case TraceEvent::TOMBSTONE:
+            o << "  " << a << ' ' << ansi->red("tombstone " + event.key) << " (new #" << ++copies << ")\n";
+            break;
+        case TraceEvent::IMBALANCE:
+            o << "  " << a << ' ' << ansi->yellow("balance factor at " + event.key + " = " +
+                                                 (event.balance > 0 ? "+" : "") + std::to_string(event.balance))
+              << '\n';
+            break;
+        case TraceEvent::ROTATE_LL:
+        case TraceEvent::ROTATE_RR:
+        case TraceEvent::ROTATE_LR:
+        case TraceEvent::ROTATE_RL: {
+            const char* names[] = {"LL", "RR", "LR", "RL"};
+            const int index = static_cast<int>(event.kind) - static_cast<int>(TraceEvent::ROTATE_LL);
+            o << "  " << a << ' ' << ansi->yellow(std::string(names[index]) + " rotation at " + event.key) << " ("
+              << event.nodesCreated << " new nodes)\n";
+            copies += event.nodesCreated;
+            break;
+        }
+        case TraceEvent::DONE:
+            o << ansi->okMark() << ' ' << event.nodesCreated << " new nodes, " << event.shared << " shared, height "
+              << event.balance << '\n';
+            copies = 0;
+            break;
+    }
 }
 
 std::string CommandParser::prompt() const {

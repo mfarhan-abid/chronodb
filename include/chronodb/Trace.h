@@ -9,7 +9,9 @@ struct TraceEvent {
                 ROTATE_LL, ROTATE_RR, ROTATE_LR, ROTATE_RL, TOMBSTONE, DONE } kind;
     std::string key;        // the node involved (for DONE: the key that was inserted/deleted)
     int balance;            // IMBALANCE/ROTATE_*: balance factor that broke; DONE: height of the new tree
-    int nodesCreated;       // CREATE/COPY: 1; ROTATE_*: nodes the rotation built (2 or 3); DONE: total for the operation
+    int nodesCreated;       // CREATE/COPY: 1; ROTATE_*: nodes the rotation built (2 or 3);
+                            // DONE: new nodes REACHABLE from the new root (rotation leftovers are not counted)
+    int shared;             // DONE only: nodes of the new tree reused from older versions
 };
 
 class TraceSink {

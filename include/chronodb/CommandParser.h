@@ -28,6 +28,7 @@ private:
         void on(const TraceEvent& event) override;
         std::ostream* out = nullptr;
         const Ansi* ansi = nullptr;
+        int copies = 0;                 // running "#n" counter, reset after each DONE
     };
 
     /// RUN (pauses = false) and DEMO (pauses = true) both use the Demo runner.

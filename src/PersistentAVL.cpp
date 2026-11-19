@@ -16,8 +16,24 @@ namespace pavl {
 
 namespace {
 
-void emit(TraceSink* trace, TraceEvent::Kind kind, const std::string& key, int balance = 0, int nodesCreated = 0) {
-    if (trace != nullptr) trace->on(TraceEvent{kind, key, balance, nodesCreated});
+void emit(TraceSink* trace, TraceEvent::Kind kind, const std::string& key, int balance = 0, int nodesCreated = 0,
+          int shared = 0) {
+    if (trace != nullptr) trace->on(TraceEvent{kind, key, balance, nodesCreated, shared});
+}
+
+// Nodes reachable from n that were created in `version`. A node can only point to nodes that already existed when it
+// was made, so the walk can stop at the first older node: O(new nodes), not O(n).
+int countBornIn(const AVLNode* n, int version) {
+    if (n == nullptr || n->bornIn != version) return 0;
+    return 1 + countBornIn(n->left, version) + countBornIn(n->right, version);
+}
+
+// The DONE event: new reachable nodes, shared nodes, height of the new tree.
+void emitDone(TraceSink* trace, const std::string& key, const AVLNode* newRoot, int version) {
+    if (trace == nullptr) return;
+    const int fresh = countBornIn(newRoot, version);
+    const int total = newRoot != nullptr ? static_cast<int>(newRoot->size) : 0;
+    emit(trace, TraceEvent::DONE, key, height(newRoot), fresh, total - fresh);
 }
 
 // A new node with n's key/value/deleted flag but new children. O(1) + hashing.
@@ -148,10 +164,8 @@ void prefixRec(const AVLNode* n, const std::string& p, DynamicArray<KeyValue>& o
 
 const AVLNode* insert(NodePool& pool, const AVLNode* root, const std::string& key, const std::string& val,
                       int bornIn, TraceSink* trace) {
-    const std::size_t before = pool.allocated();
     const AVLNode* newRoot = insertRec(pool, root, key, val, bornIn, trace);
-    // DONE: nodesCreated = all nodes this insert allocated; balance carries the new tree height (see Trace.h).
-    emit(trace, TraceEvent::DONE, key, height(newRoot), static_cast<int>(pool.allocated() - before));
+    emitDone(trace, key, newRoot, bornIn);
     return newRoot;
 }
 
@@ -161,9 +175,8 @@ const AVLNode* markDeleted(NodePool& pool, const AVLNode* root, const std::strin
     std::string ignored;
     found = get(root, key, ignored);
     if (!found) return root;
-    const std::size_t before = pool.allocated();
     const AVLNode* newRoot = deleteRec(pool, root, key, bornIn, trace);
-    emit(trace, TraceEvent::DONE, key, height(newRoot), static_cast<int>(pool.allocated() - before));
+    emitDone(trace, key, newRoot, bornIn);
     return newRoot;
 }
 
