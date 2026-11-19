@@ -321,7 +321,7 @@ Format: Decision / Status / Context / Options / Choice and rationale / Trade-off
 |---|---|---|---|
 | D-01 | Value type | proposed | `std::string` |
 | D-02 | Key order | proposed | `std::string` `<` (byte order) |
-| D-03 | Node memory | proposed | Arena `NodePool` (§7) |
+| D-03 | Node memory | **decided** (2026-11-20, Farhan; Hamza + Shivam to confirm) | Arena `NodePool` (§7). Full record below |
 | D-04 | Deletion | **decided** | Tombstones only. Real persistent delete is removed from scope and discussed in the report as an improvement |
 | D-05 | Hash table after ROLLBACK/UNDO/REDO | **OPEN** (recommended: apply Diff) | Rebuild O(n) vs apply Diff(head, target), O(d log n) typical / O(n) worst. Applying the diff also feeds the ChangeLog, so one mechanism does both |
 | D-06 | Transactions | proposed | One COMMIT = one version; no nesting. **OPEN**: should GET inside a transaction see staged values? |
@@ -339,6 +339,15 @@ Format: Decision / Status / Context / Options / Choice and rationale / Trade-off
 | D-18 | Branches (stretch) | proposed | `VersionInfo.parent`; branch name → head version in a HashTable; versions form a tree (DAG); UNDO stacks are per branch |
 
 Write the full 7-field record here when a decision becomes **decided**.
+
+### D-03 — Node memory ownership
+- **Decision:** Who frees the immutable `AVLNode`s, given that many versions share them?
+- **Status:** Decided 2026-11-20 by M. Farhan Abid on behalf of the team; Hamza Safdar and Shivam Kumar to confirm (initial and date here: ____ / ____).
+- **Context:** Path copying makes nodes shared: one node can have parents in many versions (e.g. a subtree reused by v1 and v2). No node owns its children, so a recursive "delete left and right" destructor would free nodes that other versions still use (dangling pointers, then a double free). History is never erased (FR-07, FR-22), so almost every node stays reachable from some version until the program exits. The only garbage is TAMPER's forged nodes and temporary copies made during rotations, and both are bounded by the work done. Grading requires 0 leaks (AC-12).
+- **Options:** (1) Reference counting: a counter per node, updated on every share and unshare, cascading frees; frees garbage early, but needs a mutable counter inside a `const` node and careful code on every path. (2) Arena `NodePool`: one owner records every node it makes and deletes them all in its destructor. (3) Mark-and-sweep: periodically mark nodes reachable from all roots and free the rest; reclaims garbage, but needs a mark flag, a list of all nodes anyway, and an O(total nodes) pass.
+- **Choice and rationale:** (2) Arena. Because history is never erased, early reclamation (the only advantage of 1 and 3) would recover almost nothing. The arena makes `make` amortised O(1), makes double frees impossible (nodes never free each other), keeps `AVLNode` fully `const`, and gives an exact `allocated()` count for STATS and the benchmark.
+- **Trade-offs:** Garbage nodes are not reclaimed until the `NodePool` is destroyed, so memory only grows during a run. That is acceptable because the garbage is bounded and small. Nodes must never be deleted anywhere else, and `NodePool` is non-copyable so two pools can never free the same node.
+- **Open questions:** Should the leak test assert that the number of nodes freed in `~NodePool` equals `allocated()` (06_Deployment §4)? Proposed: yes, in test_avl.cpp (T-04). If D-18 branches are ever deleted, revisit (mark-and-sweep would then reclaim real memory).
 
 ## 12. Open questions
 Q-1 `std::vector` (instructor) · Q-2 D-05 · Q-3 D-06 read-your-writes · Q-4 how big a tree TREE should print by default (63 nodes proposed).
