@@ -101,6 +101,7 @@ struct AVLNode {                       // immutable after construction
     const int         height;
     const int         bornIn;          // version that created this node (for TRACE/TREE)
     const uint64_t    hash;            // Merkle hash of this subtree (D-12)
+    const size_t      size;            // nodes in this subtree (added at T-10 so DIFF can report totals in O(1))
 };
 namespace merkle {
 uint64_t fnv1a(const std::string& bytes, uint64_t seed = 14695981039346656037ULL);  // T-00 fix: the draft dropped the last digit of the 64-bit offset basis

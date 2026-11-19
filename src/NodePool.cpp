@@ -20,7 +20,8 @@ const AVLNode* NodePool::make(const std::string& k, const std::string& v, bool d
 
     // Reserve the slot first, so if growing the list fails, no node is left unowned.
     nodes.push_back(nullptr);
-    const AVLNode* node = new AVLNode{k, v, deleted, l, r, height, bornIn, hash};
+    const std::size_t size = 1 + (l ? l->size : 0) + (r ? r->size : 0);
+    const AVLNode* node = new AVLNode{k, v, deleted, l, r, height, bornIn, hash, size};
     nodes.back() = node;
     return node;
 }
