@@ -1,7 +1,7 @@
 #pragma once
 // ChronoDB — facade: one method per command; owns every module below it and keeps the invariants
 // H-1 (hash table = head) and S-1 (seals). Contract: TRD §5.11.
-// Owner: Farhan (T-14) for the wiring; each method delegates to its module owner's code.
+// Task T-14 (with T-12 rollback consistency and T-25 undo/redo).
 // Version references (vN, @vN, @tag, @"YYYY-MM-DD HH:MM", @head) arrive as strings and go through resolve().
 // Errors: Status{false, "<message>"} with the texts of PRD §14 (CommandParser adds ✖/ERR and colour).
 
@@ -103,4 +103,14 @@ private:
     Clock clk;                         // real or simulated time
     std::string author = "anonymous";
     TraceSink* trace = nullptr;        // null = TRACE OFF
+    std::size_t copyEverything = 0;    // running sum of live keys over v1..vH (STATS, AC-26)
+
+    /// Root of the head version. O(1).
+    const AVLNode* headRoot() const;
+    /// Appends a version for root at clk.now(), with the current live-key count. O(1) amortised.
+    int commitVersion(const AVLNode* root, const std::string& msg, std::size_t newNodes);
+    /// D-05: brings the hash table and ChangeLog from oldRoot's state to newRoot's state using Diff. O(d log n) typical.
+    void applyHeadChange(const AVLNode* oldRoot, const AVLNode* newRoot, int version, const char* cause);
+    /// ROLLBACK/UNDO/REDO core: new head version whose root is target's root (0 new nodes). Returns the new id.
+    int moveHeadTo(int target, const std::string& msg, const char* cause);
 };

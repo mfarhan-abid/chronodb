@@ -1,28 +1,38 @@
 #include "chronodb/UndoRedo.h"
 
+#include <cassert>
+
+// Task T-25 (FR-22, D-15): two stacks of version ids.
+//   - A normal change (SET, DEL, COMMIT, ROLLBACK) pushes the head it replaced onto undo and clears redo.
+//   - UNDO pops the version to go back to and remembers the current head on redo; REDO is the mirror.
+// ChronoDB then creates a NEW version whose root is that version's root: history is never erased, and moving
+// is O(1) because a version is just a root pointer.
+
 void UndoRedo::recordChange(int previousHead) {
-    // TODO(Farhan, T-25): push previousHead on undo; clear redo (any new change kills redo history, D-15).
-    (void)previousHead;
+    undoStack.push(previousHead);
+    redoStack.clear();               // a new change makes the old "future" unreachable
 }
 
 bool UndoRedo::canUndo() const {
-    // TODO(Farhan, T-25): undo stack not empty.
-    return false;
+    return !undoStack.empty();
 }
 
 bool UndoRedo::canRedo() const {
-    // TODO(Farhan, T-25): redo stack not empty.
-    return false;
+    return !redoStack.empty();
 }
 
 int UndoRedo::undo(int currentHead) {
-    // TODO(Farhan, T-25): pop target from undo, push currentHead on redo, return target.
-    (void)currentHead;
-    return 0;
+    assert(canUndo() && "undo with nothing to undo");
+    const int target = undoStack.top();
+    undoStack.pop();
+    redoStack.push(currentHead);
+    return target;
 }
 
 int UndoRedo::redo(int currentHead) {
-    // TODO(Farhan, T-25): pop target from redo, push currentHead on undo, return target.
-    (void)currentHead;
-    return 0;
+    assert(canRedo() && "redo with nothing to redo");
+    const int target = redoStack.top();
+    redoStack.pop();
+    undoStack.push(currentHead);
+    return target;
 }

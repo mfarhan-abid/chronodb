@@ -1,7 +1,9 @@
 // HashTable tests — task T-09. AC-11 (05_Testing §2).
+#include <random>
 #include <string>
 
 #include "TestFramework.h"
+#include "chronodb/ChronoDB.h"
 #include "chronodb/HashTable.h"
 
 TEST(resize_keeps_all) {
@@ -120,4 +122,44 @@ TEST(empty_and_long_keys) {
     CHECK_EQ(out, std::string("long"));
 }
 
-// TODO(T-12/T-14): random_100k_hash_equals_tree (AC-11, through ChronoDB, incl. ROLLBACK/UNDO/REDO, fixed seed)
+namespace {
+// H-1: every key in the key space reads the same through the hash table and through the head tree.
+bool hashEqualsTree(const ChronoDB& db, int keySpace) {
+    const AVLNode* root = db.versions().rootOf(db.versions().head());
+    for (int k = 0; k < keySpace; ++k) {
+        const std::string key = "k" + std::to_string(k);
+        std::string fromHash, fromTree;
+        const bool inHash = db.get(key, fromHash);
+        const bool inTree = pavl::get(root, key, fromTree);
+        if (inHash != inTree || (inHash && fromHash != fromTree)) return false;
+    }
+    return db.stats().liveKeys == pavl::liveCount(root);
+}
+}  // namespace
+
+TEST(random_100k_hash_equals_tree) {
+    // AC-11: 100,000 random commands incl. DEL, ROLLBACK, UNDO, REDO and transactions; fixed seed.
+    std::mt19937 rng(424242);
+    ChronoDB db;
+    const int keySpace = 60;
+    bool consistent = true;
+    for (int i = 0; i < 100000; ++i) {
+        const std::string key = "k" + std::to_string(rng() % keySpace);
+        switch (rng() % 10) {
+            case 0: db.del(key); break;
+            case 1: db.rollback("v" + std::to_string(rng() % (db.versions().head() + 1))); break;
+            case 2: db.undo(); break;
+            case 3: db.redo(); break;
+            case 4:
+                db.begin();
+                db.set(key, "t" + std::to_string(i));
+                db.set("k" + std::to_string(rng() % keySpace), "u" + std::to_string(i));
+                if (rng() % 3 == 0) db.abort(); else db.commit("");
+                break;
+            default: db.set(key, std::to_string(i)); break;
+        }
+        if (i % 500 == 0 && !hashEqualsTree(db, keySpace)) consistent = false;
+    }
+    CHECK(consistent);
+    CHECK(hashEqualsTree(db, keySpace));
+}

@@ -351,11 +351,11 @@ bool CommandParser::execute(const std::string& line, std::ostream& out) {
         report(st);
     } else if (cmd == "COMMIT") {
         const Status st = db.commit(argc == 1 ? a[0] : std::string());
-        if (st.ok) inTransaction = false;
+        inTransaction = false;   // a successful, empty or failed COMMIT always closes the transaction
         report(st);
     } else if (cmd == "ABORT") {
         const Status st = db.abort();
-        if (st.ok) inTransaction = false;
+        inTransaction = false;
         report(st);
     } else if (cmd == "HISTORY") {
         DynamicArray<ChangeEvent> events;
@@ -505,7 +505,7 @@ bool CommandParser::execute(const std::string& line, std::ostream& out) {
         std::ostringstream load;
         load << std::fixed << std::setprecision(2) << r.loadFactor;
         out << ansi.cyan("versions " + std::to_string(r.versions)) << ansi.dot() << "live keys " << r.liveKeys << '\n'
-            << "path copying     " << std::setw(10) << r.nodesAllocated << " nodes\n"
+            << "path copying     " << std::right << std::setw(10) << r.nodesAllocated << " nodes\n"
             << "copy-everything  " << std::setw(10) << r.copyEverythingNodes << " nodes   (" << ratioText.str() << "x more)\n"
             << "hash table " << r.hashSize << " keys" << ansi.dot() << r.buckets << " buckets" << ansi.dot() << "load "
             << load.str() << ansi.dot() << "longest chain " << r.longestChain << '\n';

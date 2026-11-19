@@ -1,10 +1,11 @@
-// UNDO/REDO tests — owner: Farhan (T-25). AC-22 (05_Testing §2).
+// UNDO/REDO tests — task T-25. AC-22 (05_Testing §2).
+#include <string>
+
 #include "TestFramework.h"
+#include "chronodb/ChronoDB.h"
 #include "chronodb/UndoRedo.h"
 
-// Example test (pattern only) — the two-stack movement (D-15).
 TEST(undo_then_redo_unit) {
-    SKIP("enable when T-02 and T-25 are done");
     UndoRedo ur;
     ur.recordChange(0);          // v0 -> v1
     ur.recordChange(1);          // v1 -> v2
@@ -14,5 +15,45 @@ TEST(undo_then_redo_unit) {
     CHECK_EQ(ur.redo(3), 2);     // restore v2's state
 }
 
-// TODO(Farhan, T-25): write these yourself (through ChronoDB):
-//   undo_twice_redo_once (AC-22) / new_change_clears_redo / one_version_each / nothing_to_undo / hash_ok_after_undo
+TEST(undo_twice_redo_once) {
+    // AC-22: SET x3, UNDO x2 -> state of v1; REDO -> state of v2; each adds exactly one version.
+    ChronoDB db;
+    db.set("a", "1");            // v1
+    db.set("a", "2");            // v2
+    db.set("a", "3");            // v3
+    std::string out;
+    CHECK(db.undo().ok);         // v4 = v2
+    CHECK(db.undo().ok);         // v5 = v1
+    db.get("a", out);
+    CHECK_EQ(out, std::string("1"));
+    CHECK(db.redo().ok);         // v6 = v2
+    db.get("a", out);
+    CHECK_EQ(out, std::string("2"));
+    CHECK_EQ(db.versions().head(), 6);
+}
+
+TEST(new_change_clears_redo) {
+    ChronoDB db;
+    db.set("a", "1");
+    db.set("a", "2");
+    db.undo();
+    db.set("b", "x");
+    CHECK_EQ(db.redo().message, std::string("nothing to redo"));
+}
+
+TEST(nothing_to_undo) {
+    ChronoDB db;
+    CHECK_EQ(db.undo().message, std::string("nothing to undo"));
+    CHECK_EQ(db.redo().message, std::string("nothing to redo"));
+    CHECK_EQ(db.versions().head(), 0);
+}
+
+TEST(undo_back_to_v0_and_zero_nodes) {
+    ChronoDB db;
+    db.set("a", "1");
+    const std::size_t nodes = db.stats().nodesAllocated;
+    CHECK(db.undo().ok);
+    std::string out;
+    CHECK(!db.get("a", out));
+    CHECK_EQ(db.stats().nodesAllocated, nodes);
+}

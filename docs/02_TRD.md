@@ -324,8 +324,8 @@ Format: Decision / Status / Context / Options / Choice and rationale / Trade-off
 | D-02 | Key order | proposed | `std::string` `<` (byte order) |
 | D-03 | Node memory | **decided** (2026-11-20, Farhan; Hamza + Shivam to confirm) | Arena `NodePool` (§7). Full record below |
 | D-04 | Deletion | **decided** | Tombstones only. Real persistent delete is removed from scope and discussed in the report as an improvement |
-| D-05 | Hash table after ROLLBACK/UNDO/REDO | **OPEN** (recommended: apply Diff) | Rebuild O(n) vs apply Diff(head, target), O(d log n) typical / O(n) worst. Applying the diff also feeds the ChangeLog, so one mechanism does both |
-| D-06 | Transactions | proposed | One COMMIT = one version; no nesting. **OPEN**: should GET inside a transaction see staged values? |
+| D-05 | Hash table after ROLLBACK/UNDO/REDO | **decided** (2026-11-20, see record below) | Rebuild O(n) vs apply Diff(head, target), O(d log n) typical / O(n) worst. Applying the diff also feeds the ChangeLog, so one mechanism does both |
+| D-06 | Transactions | **decided** (2026-11-20, see record below) | One COMMIT = one version; no nesting. **OPEN**: should GET inside a transaction see staged values? |
 | D-07 | `std::vector` in core | proposed | Not used; own DynamicArray |
 | D-08 | SET to the same value | proposed | Still creates a version |
 | D-09 | HISTORY storage | proposed | Per-key change list, O(c) (instead of scanning versions, O(V log n)) |
@@ -349,6 +349,24 @@ Write the full 7-field record here when a decision becomes **decided**.
 - **Choice and rationale:** (2) Arena. Because history is never erased, early reclamation (the only advantage of 1 and 3) would recover almost nothing. The arena makes `make` amortised O(1), makes double frees impossible (nodes never free each other), keeps `AVLNode` fully `const`, and gives an exact `allocated()` count for STATS and the benchmark.
 - **Trade-offs:** Garbage nodes are not reclaimed until the `NodePool` is destroyed, so memory only grows during a run. That is acceptable because the garbage is bounded and small. Nodes must never be deleted anywhere else, and `NodePool` is non-copyable so two pools can never free the same node.
 - **Open questions:** Should the leak test assert that the number of nodes freed in `~NodePool` equals `allocated()` (06_Deployment §4)? Proposed: yes, in test_avl.cpp (T-04). If D-18 branches are ever deleted, revisit (mark-and-sweep would then reclaim real memory).
+
+### D-05 — Keeping the hash table (and ChangeLog) correct after ROLLBACK / UNDO / REDO / COMMIT
+- **Decision:** How does the head hash table follow the head when it jumps to another version's state?
+- **Status:** Decided 2026-11-20 (Farhan; Hamza + Shivam to confirm), implemented in T-14 (`ChronoDB::applyHeadChange`).
+- **Context:** Invariant H-1 says the hash table always equals the head tree. ROLLBACK, UNDO, REDO and a multi-op COMMIT replace the head root in one step. HISTORY/BLAME also need an event for every key whose value changed.
+- **Options:** (1) Rebuild the hash table from the new head tree: always O(n), and the ChangeLog would still need a separate comparison. (2) Apply Diff(old head, new head): put/erase only the keys that differ, O(d log n) when subtrees are shared, O(n) worst case.
+- **Choice and rationale:** (2). One Diff feeds both the hash table and the ChangeLog (cause ROLLBACK/UNDO/REDO/COMMIT), and nearby versions differ in few keys.
+- **Trade-offs:** A far rollback costs O(n) (the DIFF stats show it). Plain SET/DEL skip the Diff and update directly, O(log n).
+- **Open questions:** none.
+
+### D-06 — Transaction semantics
+- **Decision:** Versions per COMMIT, nesting, and what GET sees inside a transaction.
+- **Status:** Decided 2026-11-20 (Farhan; Hamza + Shivam to confirm), implemented in T-11/T-14.
+- **Context:** FR-08 needs atomic groups of changes; PRD §14 forbids nesting.
+- **Options:** GET inside a transaction either (a) reads the committed head or (b) reads staged values (read-your-writes, needs an overlay lookup over the staged ops).
+- **Choice and rationale:** One COMMIT = one version; no nesting; **(a)**: GET reads the committed head, which keeps the O(1) fast path simple and makes ABORT trivially safe. COMMIT is all-or-nothing: if a staged DEL names a missing key, nothing is applied and the transaction closes.
+- **Trade-offs:** A user cannot read their own staged values before COMMIT; the prompt shows how many changes are staged instead.
+- **Open questions:** none.
 
 ## 12. Open questions
 Q-1 `std::vector` (instructor) · Q-2 D-05 · Q-3 D-06 read-your-writes · Q-4 how big a tree TREE should print by default (63 nodes proposed).

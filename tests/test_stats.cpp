@@ -4,7 +4,6 @@
 
 // Example test (pattern only) — copy-everything = sum of live keys over versions.
 TEST(hand_computed_ratio) {
-    SKIP("enable when T-14 and T-21 are done");
     ChronoDB db;
     db.set("a", "1");            // v1: 1 live key
     db.set("b", "2");            // v2: 2 live keys
@@ -14,5 +13,21 @@ TEST(hand_computed_ratio) {
     CHECK_EQ(r.liveKeys, 2u);
 }
 
-// TODO(Farhan, T-21): write these yourself:
-//   nodes_allocated_matches_pool / stats_empty_db / ratio_after_rollback (0 new nodes)
+TEST(stats_empty_db) {
+    ChronoDB db;
+    const StatsReport r = db.stats();
+    CHECK_EQ(r.versions, 1);
+    CHECK_EQ(r.liveKeys + r.nodesAllocated + r.copyEverythingNodes, 0u);
+}
+
+TEST(rollback_counts_for_copy_everything_but_allocates_nothing) {
+    ChronoDB db;
+    db.set("a", "1");            // live 1
+    db.set("b", "2");            // live 2
+    const std::size_t nodes = db.stats().nodesAllocated;
+    db.rollback("v2");           // live 2: copy-everything would copy 2 nodes, we copy 0
+    CHECK_EQ(db.stats().copyEverythingNodes, 5u);
+    CHECK_EQ(db.stats().nodesAllocated, nodes);
+}
+
+// TODO(T-21): the visual memory meter output (golden text, COLOR OFF)
