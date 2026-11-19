@@ -1,86 +1,113 @@
 #pragma once
 // DynamicArray<T> — our own growable array (replaces std::vector, TRD D-07).
-// Owner: Shivam (T-01). Contract: TRD §5.1. Header-only because it is a template.
+// Task T-01. Contract: TRD §5.1. Header-only because it is a template.
+//
+// Design (decided at T-01):
+//   - Three members: data (heap block), count (elements in use), cap (slots in the block).
+//   - Lazy allocation: an empty array owns no memory. The first push_back allocates 4 slots;
+//     after that the capacity doubles, so push_back is amortised O(1) (1 + 2 + 4 + ... + n/2 < n copies in total).
+//   - Rule of three: destructor, deep-copy constructor and copy assignment, so two arrays never share a block.
+//   - clear() and pop_back() keep the capacity and reset removed slots to T{} so strings release memory early.
+//   - new T[n] needs T to be default-constructible; every type we store is.
 
+#include <cassert>
 #include <cstddef>
+#include <utility>
 
 template <typename T>
 class DynamicArray {
 public:
-    /// Creates an empty array. O(1).
-    DynamicArray() {
-        // TODO(Shivam, T-01): initialise the members you choose below (TRD §5.1).
-    }
+    /// Creates an empty array (no memory allocated yet). O(1).
+    DynamicArray() : data(nullptr), count(0), cap(0) {}
 
     /// Frees all storage. O(n).
-    ~DynamicArray() {
-        // TODO(Shivam, T-01): release the buffer (no leaks, AC-12).
+    ~DynamicArray() { delete[] data; }
+
+    /// Deep copy: the copy owns its own block, sized exactly to other's elements. O(n).
+    DynamicArray(const DynamicArray& other) : data(nullptr), count(other.count), cap(other.count) {
+        if (cap > 0) {
+            data = new T[cap];
+            for (std::size_t i = 0; i < count; ++i) data[i] = other.data[i];
+        }
     }
 
-    /// Deep copy: the copy owns its own buffer. O(n).
-    DynamicArray(const DynamicArray& other) {
-        // TODO(Shivam, T-01): allocate a new buffer and copy every element (rule of three, 04_Implementation).
-        (void)other;
-    }
-
-    /// Deep copy assignment; safe for self-assignment. O(n).
+    /// Deep copy assignment; safe for self-assignment (a = a). O(n).
     DynamicArray& operator=(const DynamicArray& other) {
-        // TODO(Shivam, T-01): handle a = a, free the old buffer, deep-copy other.
-        (void)other;
+        if (this == &other) return *this;
+        // Build the new block first, so a failed allocation leaves *this unchanged.
+        T* fresh = other.count > 0 ? new T[other.count] : nullptr;
+        for (std::size_t i = 0; i < other.count; ++i) fresh[i] = other.data[i];
+        delete[] data;
+        data = fresh;
+        count = other.count;
+        cap = other.count;
         return *this;
     }
 
     /// Appends x; doubles capacity when full. Amortised O(1).
     void push_back(const T& x) {
-        // TODO(Shivam, T-01): grow by doubling when size == capacity, then store x at the end.
-        (void)x;
+        if (count == cap) {
+            // x may be an element of this array (a.push_back(a[0])); copy it before grow() frees the old block.
+            T copy = x;
+            grow();
+            data[count++] = std::move(copy);
+            return;
+        }
+        data[count++] = x;
     }
 
     /// Removes the last element (precondition: !empty()). O(1).
     void pop_back() {
-        // TODO(Shivam, T-01): shrink size by one; assert(!empty()) in Debug.
+        assert(count > 0 && "pop_back on an empty DynamicArray");
+        --count;
+        data[count] = T{};
     }
 
     /// Element i (precondition: i < size()). O(1).
     T& operator[](std::size_t i) {
-        // TODO(Shivam, T-01): return the stored element; assert(i < size). Remove the placeholder.
-        (void)i;
-        static T placeholder{};
-        return placeholder;
+        assert(i < count && "DynamicArray index out of range");
+        return data[i];
     }
 
     /// Element i, read-only (precondition: i < size()). O(1).
     const T& operator[](std::size_t i) const {
-        // TODO(Shivam, T-01): same as the non-const version. Remove the placeholder.
-        (void)i;
-        static const T placeholder{};
-        return placeholder;
+        assert(i < count && "DynamicArray index out of range");
+        return data[i];
     }
 
     /// Last element (precondition: !empty()). O(1).
     T& back() {
-        // TODO(Shivam, T-01): return the last element. Remove the placeholder.
-        static T placeholder{};
-        return placeholder;
+        assert(count > 0 && "back on an empty DynamicArray");
+        return data[count - 1];
     }
 
     /// Number of stored elements. O(1).
-    std::size_t size() const {
-        // TODO(Shivam, T-01): return the element count.
-        return 0;
-    }
+    std::size_t size() const { return count; }
+
+    /// Slots allocated (for the growth test and the report). O(1). Added at T-01.
+    std::size_t capacity() const { return cap; }
 
     /// True when size() == 0. O(1).
-    bool empty() const {
-        // TODO(Shivam, T-01): implement using size().
-        return true;
-    }
+    bool empty() const { return count == 0; }
 
-    /// Removes all elements (document whether capacity is kept). O(n).
+    /// Removes all elements; KEEPS the capacity so the array can be refilled without reallocating. O(n).
     void clear() {
-        // TODO(Shivam, T-01): reset the array to empty.
+        for (std::size_t i = 0; i < count; ++i) data[i] = T{};
+        count = 0;
     }
 
 private:
-    // TODO(Shivam, T-01): your members, e.g. a T* buffer, a size and a capacity.
+    /// Moves the elements into a block twice as big (4 slots for the first allocation). O(n).
+    void grow() {
+        const std::size_t newCap = cap == 0 ? 4 : cap * 2;
+        T* fresh = new T[newCap];
+        for (std::size_t i = 0; i < count; ++i) fresh[i] = std::move(data[i]);
+        delete[] data;
+        data = fresh;
+        cap = newCap;
+    }
+
+    T* data;
+    std::size_t count;
+    std::size_t cap;
 };

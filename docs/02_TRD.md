@@ -84,7 +84,7 @@ final dsa project/                 (git repo "chronodb")
 ```cpp
 template <typename T> class DynamicArray { public:
     void push_back(const T&);  void pop_back();  T& operator[](size_t);  const T& operator[](size_t) const;
-    T& back();  size_t size() const;  bool empty() const;  void clear();   // + rule of three
+    T& back();  size_t size() const;  size_t capacity() const;  bool empty() const;  void clear();   // + rule of three; capacity() added at T-01 (growth test)
 };
 template <typename T> class Stack { public:
     void push(const T&);  void pop();  T& top();  const T& top() const;  bool empty() const;  size_t size() const;  void clear();

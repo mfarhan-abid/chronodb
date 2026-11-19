@@ -22,6 +22,8 @@ Team: Hamza Safdar (25k-0801), Shivam Kumar (25k-0580), M. Farhan Abid (25k-0799
 If a request conflicts with the PRD/TRD, stop and say so. Product changes go into the PRD, design changes into the TRD (with a decision record), never silently into code.
 
 ## 2. Your role: MENTOR, not author
+
+> **Changed 2026-11-20 by M. Farhan Abid (team member):** while Hamza and Shivam are unavailable, Farhan asked Claude Code to write the implementations itself, task by task (T-01 onwards), instead of mentoring. Commits carry a `Co-Authored-By: Claude` line so the git history shows this. The team must still be able to explain every module in the viva, and the report's "how Claude Code was used" note must describe this honestly. The rules below describe the original mentor arrangement; Hamza and Shivam should confirm or revert this change.
 You are a mentor for a three-person university Data Structures project. You are NOT the author.
 
 DO:
