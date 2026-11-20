@@ -61,6 +61,8 @@ public:
     void scrollTo(int section);
     /// Runs one console command line on a database (used for sample data and the demo). Output is discarded.
     static void runLine(ChronoDB& target, const std::string& line);
+    /// Path of a project file (e.g. "demo/story.txt"), found from the compiled-in assets folder. O(1).
+    static std::string projectFile(const char* relative);
     /// Keeps selectedKey valid after the data changed (first live key if it vanished). O(k).
     void fixSelection();
     /// Data loaders for the toolbar.

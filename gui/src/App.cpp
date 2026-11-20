@@ -19,13 +19,6 @@ namespace gui {
 
 namespace {
 
-std::string projectFile(const char* relative) {
-    // gui/assets is compiled in as an absolute path; the project root is two folders up.
-    std::string path = std::string(CHRONODB_GUI_ASSETS) + "/../../" + relative;
-    std::ifstream probe(path);
-    return probe ? path : std::string(relative);
-}
-
 std::string initialsOf(const std::string& name) {
     std::string r;
     for (std::size_t i = 0; i < name.size() && r.size() < 2; ++i) {
@@ -83,6 +76,13 @@ int App::view() const {
 
 const AVLNode* App::rootOf(int v) const {
     return db.versions().exists(v) ? db.versions().rootOf(v) : nullptr;
+}
+
+std::string App::projectFile(const char* relative) {
+    // gui/assets is compiled in as an absolute path; the project root is two folders up.
+    std::string path = std::string(CHRONODB_GUI_ASSETS) + "/../../" + relative;
+    std::ifstream probe(path);
+    return probe ? path : std::string(relative);
 }
 
 void App::runLine(ChronoDB& target, const std::string& line) {

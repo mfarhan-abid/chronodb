@@ -100,6 +100,7 @@ struct DemoState {
     int ranUpTo = -1;                   // scenes already executed on the demo database
     bool playing = false;
     double sceneStarted = 0.0;
+    int startScene = -1;                // screenshot option: open this scene first
 };
 float drawDemo(App& app, ImVec2 origin, float width);
 

@@ -12,6 +12,7 @@
 //   --hood-preview KEY      with --screenshot: start a 'Try an insert' preview (PRESET = first preset key)
 //   --hood-step N           ...and show step N of it
 //   --verify / --forge-verify  with --screenshot: run Verify (after forging v3) in the Integrity section
+//   --scene N               with --screenshot: open Guided Demo scene N (1-8)
 
 #include <cstdio>
 #include <cstdlib>
@@ -87,6 +88,7 @@ int main(int argc, char** argv) {
     std::string hoodKey;
     int hoodStep = -1;
     int verify = 0;
+    int scene = -1;
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
         if (a == "--empty") empty = true;
@@ -96,6 +98,7 @@ int main(int argc, char** argv) {
         else if (a == "--scroll" && i + 1 < argc) scrollY = static_cast<float>(std::atof(argv[++i]));
         else if (a == "--hood-preview" && i + 1 < argc) hoodKey = argv[++i];
         else if (a == "--hood-step" && i + 1 < argc) hoodStep = std::atoi(argv[++i]);
+        else if (a == "--scene" && i + 1 < argc) scene = std::atoi(argv[++i]) - 1;
         else if (a == "--verify") verify = 1;
         else if (a == "--forge-verify") verify = 2;
         else if (a == "--size" && i + 1 < argc) std::sscanf(argv[++i], "%dx%d", &width, &height);
@@ -142,6 +145,7 @@ int main(int argc, char** argv) {
             app.hood.startStep = hoodStep;
             app.integrity.startVerify = verify > 0;
             app.integrity.forgeFirst = verify == 2;
+            app.demo.startScene = scene;
         }
         int frame = 0;
         while (!glfwWindowShouldClose(window)) {
