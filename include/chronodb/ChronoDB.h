@@ -84,6 +84,10 @@ public:
     const HashTable& tags() const;
     /// Number of staged ops in the open transaction (prompt "tx 3 staged"). O(1). Added at T-00 (FR-27 needs it).
     std::size_t stagedCount() const;
+    /// True if UNDO has something to go back to (GUI: disabled look). Read-only, O(1). Added in GUI-02.
+    bool canUndo() const;
+    /// True if REDO has something to re-apply (GUI: disabled look). Read-only, O(1). Added in GUI-02.
+    bool canRedo() const;
     /// Numbers for the STATS meter. O(1) (counters kept at every commit).
     StatsReport stats() const;
 

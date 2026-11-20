@@ -386,6 +386,14 @@ const HashTable& ChronoDB::tags() const {
     return tagTable;
 }
 
+bool ChronoDB::canUndo() const {
+    return undoRedo.canUndo();
+}
+
+bool ChronoDB::canRedo() const {
+    return undoRedo.canRedo();
+}
+
 std::size_t ChronoDB::stagedCount() const {
     return txn.staged();
 }

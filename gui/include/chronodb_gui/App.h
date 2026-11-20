@@ -1,0 +1,85 @@
+#pragma once
+// App — the whole one-page GUI (GUI-02). Owns the main ChronoDB, the demo ChronoDB and the UI state; draws the
+// background, the scrolling page with its five sections, the sticky top bar, popovers and toasts.
+// The GUI only CALLS the ChronoDB facade; it never keeps its own copy of the data.
+
+#include <string>
+
+#include "imgui.h"
+
+#include "chronodb/ChronoDB.h"
+#include "chronodb/DynamicArray.h"
+#include "chronodb/NodePool.h"
+#include "chronodb_gui/Sections.h"
+
+namespace gui {
+
+enum Section { OVERVIEW = 0, TIME_TRAVEL, HOOD, INTEGRITY, DEMO, SECTION_COUNT };
+
+struct Toast {
+    std::string text;
+    bool ok;
+    double born;
+};
+
+class App {
+public:
+    /// startEmpty = false loads the story's sample data (the state the design screens show).
+    explicit App(bool startEmpty);
+    ~App();
+    App(const App&) = delete;
+    App& operator=(const App&) = delete;
+
+    /// Draws one frame of the whole UI into a window of the given logical size.
+    void frame(float width, float height);
+
+    // ---- shared state used by the sections ----
+    ChronoDB db;                       // the user's database
+    ChronoDB* demoDb = nullptr;        // the Guided Demo's own database (recreated on restart)
+    std::string selectedKey;           // "" = none
+    int selectedVersion = -1;          // -1 = follow the head
+    bool txnOpen = false;              // "Group changes" toggle (BEGIN ... COMMIT/ABORT)
+    std::string author = "clerk_ali";
+    float viewTop = 0.0f, viewBottom = 0.0f;   // visible page area in screen coordinates (scroll reveal)
+    bool narrow = false;               // window narrower than 1180 px: grids stack (§8)
+    float sectionTop[SECTION_COUNT] = {0, 0, 0, 0, 0};
+
+    OverviewState overview;
+    TimeTravelState timeTravel;
+    HoodState hood;
+    IntegrityState integrity;
+    DemoState demo;
+
+    /// Version shown by the page: the selected one, or the head. O(1).
+    int view() const;
+    /// Root of version v. O(1).
+    const AVLNode* rootOf(int v) const;
+    /// Shows a toast for a Status (green tick text / cross text, no colour). O(1).
+    void report(const Status& st, const std::string& okText = "");
+    void toast(const std::string& text, bool ok = true);
+    /// Smooth-scrolls the page to a section (§6: 12% of the distance per frame).
+    void scrollTo(int section);
+    /// Runs one console command line on a database (used for sample data and the demo). Output is discarded.
+    static void runLine(ChronoDB& target, const std::string& line);
+    /// Keeps selectedKey valid after the data changed (first live key if it vanished). O(k).
+    void fixSelection();
+    /// Data loaders for the toolbar.
+    void loadSampleClass();
+    void addRandom(int count);
+
+    // ---- screenshot support (main_gui --screenshot) ----
+    int forceScrollSection = -1;       // jump instantly to this section (no animation)
+    bool instantReveal = false;        // skip the reveal animation
+
+private:
+    void drawTopBar(float width);
+    void drawToasts(float width, float height);
+    void handleKeyboard();
+
+    DynamicArray<Toast> toasts;
+    float scrollTarget = -1.0f;
+    char searchBuffer[64] = "";
+    char authorBuffer[32] = "";
+};
+
+}  // namespace gui

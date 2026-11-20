@@ -73,3 +73,47 @@ target_link_libraries(chronodb_bench PRIVATE chronodb_core)
 
 enable_testing()
 add_test(NAME chronodb_tests COMMAND chronodb_tests WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Desktop GUI (GUI-02). Dear ImGui + GLFW are downloaded once by FetchContent; only OUR sources get our warning flags.
+#   cmake -S . -B build-console -DCHRONODB_GUI=OFF   builds the console, tests and benchmark without the GUI.
+option(CHRONODB_GUI "Build the desktop GUI (Dear ImGui + GLFW + OpenGL)" ON)
+if(CHRONODB_GUI)
+  include(FetchContent)
+  set(GLFW_BUILD_DOCS OFF CACHE BOOL "" FORCE)
+  set(GLFW_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+  set(GLFW_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+  set(GLFW_INSTALL OFF CACHE BOOL "" FORCE)
+  FetchContent_Declare(glfw GIT_REPOSITORY https://github.com/glfw/glfw.git GIT_TAG 3.4 GIT_SHALLOW TRUE)
+  FetchContent_Declare(imgui GIT_REPOSITORY https://github.com/ocornut/imgui.git GIT_TAG v1.91.5 GIT_SHALLOW TRUE)
+  FetchContent_MakeAvailable(glfw imgui)
+  find_package(OpenGL REQUIRED)
+
+  add_library(imgui STATIC
+    ${imgui_SOURCE_DIR}/imgui.cpp
+    ${imgui_SOURCE_DIR}/imgui_draw.cpp
+    ${imgui_SOURCE_DIR}/imgui_tables.cpp
+    ${imgui_SOURCE_DIR}/imgui_widgets.cpp
+    ${imgui_SOURCE_DIR}/backends/imgui_impl_glfw.cpp
+    ${imgui_SOURCE_DIR}/backends/imgui_impl_opengl3.cpp
+  )
+  # SYSTEM: warnings inside library headers are not ours to fix.
+  target_include_directories(imgui SYSTEM PUBLIC ${imgui_SOURCE_DIR} ${imgui_SOURCE_DIR}/backends)
+  target_link_libraries(imgui PUBLIC glfw OpenGL::GL)
+  if(APPLE)
+    target_compile_definitions(imgui PUBLIC GL_SILENCE_DEPRECATION)
+  endif()
+  if(MSVC)
+    target_compile_options(imgui PRIVATE /w)
+    target_compile_options(glfw PRIVATE /w)
+  else()
+    target_compile_options(imgui PRIVATE -w)
+    target_compile_options(glfw PRIVATE -w)
+  endif()
+
+  file(GLOB CHRONODB_GUI_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/gui/src/*.cpp)
+  add_executable(chronodb_gui ${CHRONODB_GUI_SOURCES})
+  target_include_directories(chronodb_gui PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/gui/include)
+  target_link_libraries(chronodb_gui PRIVATE chronodb_core imgui)
+  target_compile_definitions(chronodb_gui PRIVATE CHRONODB_GUI_ASSETS="${CMAKE_CURRENT_SOURCE_DIR}/gui/assets")
+endif()
