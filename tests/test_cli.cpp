@@ -201,3 +201,20 @@ TEST(tree_through_cli) {
 }
 
 // TODO(T-18..T-27): TREE/TRACE/EXPORT/PLAY/VERIFY/TAMPER rows and did_you_mean_cases (AC-24) when those land.
+
+// ---------- T-27 did-you-mean (AC-24) ----------
+TEST(did_you_mean_cases) {
+    CHECK_EQ(run("HISTRY a"), std::string("ERR unknown command 'HISTRY' — did you mean HISTORY?\n"));
+    CHECK_EQ(run("dif v1 v2"), std::string("ERR unknown command 'dif' — did you mean DIFF?\n"));
+    CHECK_EQ(run("XYZZY"), std::string("ERR unknown command. Type HELP.\n"));
+}
+
+// ---------- T-24 tags in TAGS, LOG and the prompt ----------
+TEST(tags_listed_and_shown_in_log) {
+    ChronoDB db;
+    const char* const setup[] = {"SET a 1", "TAG v1 first"};
+    CHECK_EQ(run(db, setup, 2, "TAGS"), std::string("first -> v1\n"));
+    ChronoDB db2;
+    const std::string log = run(db2, setup, 2, "LOG");
+    CHECK(log.find("\"SET a\"  [first]") != std::string::npos);
+}

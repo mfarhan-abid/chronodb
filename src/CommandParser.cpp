@@ -471,7 +471,14 @@ bool CommandParser::execute(const std::string& line, std::ostream& out) {
                 fail("malformed time '" + a[0] + "' (use \"YYYY-MM-DD HH:MM\")");
                 return true;
             }
-            // TODO(Shivam, T-23): reject a time earlier than the current clock: "clock cannot move backwards".
+            // T-23: versions must stay in time order for the binary search (D-13), so the clock may not be set
+            // earlier than the head version's time.
+            const VersionInfo& headInfo = db.versions().info(db.versions().head());
+            if (db.versions().head() > 0 && when < headInfo.time) {
+                fail("clock cannot move backwards (head v" + std::to_string(db.versions().head()) + " is at " +
+                     formatTime(headInfo.time) + ")");
+                return true;
+            }
             db.clock().setFixed(when);
             out << ansi.okMark() << " clock = " << formatTime(when) << '\n';
         }

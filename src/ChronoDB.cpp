@@ -58,7 +58,12 @@ const AVLNode* ChronoDB::headRoot() const {
 int ChronoDB::commitVersion(const AVLNode* root, const std::string& msg, std::size_t newNodes) {
     const std::size_t live = latest.size();      // the hash table holds exactly the live keys at head (H-1)
     copyEverything += live;                      // what copy-everything would have allocated for this version
-    return versionTable.commit(root, author, msg, clk.now(), live, newNodes);
+    // Times must never decrease (binary search, D-13). CLOCK refuses to go back; this also covers CLOCK REAL after
+    // a simulated future time.
+    long long time = clk.now();
+    const long long headTime = versionTable.info(versionTable.head()).time;
+    if (time < headTime) time = headTime;
+    return versionTable.commit(root, author, msg, time, live, newNodes);
 }
 
 void ChronoDB::applyHeadChange(const AVLNode* oldRoot, const AVLNode* newRoot, int version, const char* cause) {
