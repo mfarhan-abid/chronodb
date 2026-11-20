@@ -48,7 +48,9 @@ LOG
 #SCENE 4 · The incident
 CLOCK "2026-11-20 23:47"
 AUTHOR night_user
+BEGIN
 SET 25k-0799:DS 96
+COMMIT "fix typo"
 #SAY Late at night, someone changed a mark from 66 to 96 with the message "fix typo"... or did they?
 #PAUSE
 #SCENE 5 · The investigation
