@@ -69,6 +69,8 @@ struct HoodState {
     int speed = 1;                      // 0.5x / 1x / 2x
     std::string pendingKey, pendingValue;
     int memorySegment = 0;              // live / 1k / 10k / 100k
+    std::string startPreview;           // screenshot option: preview this key once
+    int startStep = -1;                 // ...and stop at this step
 };
 float drawHood(App& app, ImVec2 origin, float width);
 

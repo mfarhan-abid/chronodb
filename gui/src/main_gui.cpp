@@ -9,6 +9,8 @@
 //   --size WxH              window size (default 1440x900)
 //   --frames N              frames to render before the screenshot (default 90)
 //   --scroll PIXELS         with --screenshot: scroll the page by this many pixels first
+//   --hood-preview KEY      with --screenshot: start a 'Try an insert' preview (PRESET = first preset key)
+//   --hood-step N           ...and show step N of it
 
 #include <cstdio>
 #include <cstdlib>
@@ -81,6 +83,8 @@ int main(int argc, char** argv) {
     std::string shotPath;
     int shotSection = -1, frames = 90, width = 1440, height = 900;
     float scrollY = -1.0f;
+    std::string hoodKey;
+    int hoodStep = -1;
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
         if (a == "--empty") empty = true;
@@ -88,6 +92,8 @@ int main(int argc, char** argv) {
         else if (a == "--section" && i + 1 < argc) shotSection = std::atoi(argv[++i]);
         else if (a == "--frames" && i + 1 < argc) frames = std::atoi(argv[++i]);
         else if (a == "--scroll" && i + 1 < argc) scrollY = static_cast<float>(std::atof(argv[++i]));
+        else if (a == "--hood-preview" && i + 1 < argc) hoodKey = argv[++i];
+        else if (a == "--hood-step" && i + 1 < argc) hoodStep = std::atoi(argv[++i]);
         else if (a == "--size" && i + 1 < argc) std::sscanf(argv[++i], "%dx%d", &width, &height);
     }
 
@@ -128,6 +134,8 @@ int main(int argc, char** argv) {
             motion::setInstant(true);
             app.forceScrollSection = shotSection;
             app.forceScrollY = scrollY;
+            app.hood.startPreview = hoodKey;
+            app.hood.startStep = hoodStep;
         }
         int frame = 0;
         while (!glfwWindowShouldClose(window)) {
