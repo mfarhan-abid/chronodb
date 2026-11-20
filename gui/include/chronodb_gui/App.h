@@ -69,6 +69,7 @@ public:
 
     // ---- screenshot support (main_gui --screenshot) ----
     int forceScrollSection = -1;       // jump instantly to this section (no animation)
+    float forceScrollY = -1.0f;        // or to this scroll offset in pixels
     bool instantReveal = false;        // skip the reveal animation
 
 private:

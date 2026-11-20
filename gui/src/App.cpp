@@ -158,7 +158,9 @@ void App::frame(float width, float height) {
                                         ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoBackground |
                                         ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoSavedSettings);
     // Smooth scroll toward the target (12% of the distance per frame); the mouse wheel cancels it.
-    if (forceScrollSection >= 0 && sectionTop[SECTION_COUNT - 1] > 0.0f) {
+    if (forceScrollY >= 0.0f) {
+        ImGui::SetScrollY(forceScrollY);
+    } else if (forceScrollSection >= 0 && sectionTop[SECTION_COUNT - 1] > 0.0f) {
         ImGui::SetScrollY(forceScrollSection == OVERVIEW ? 0.0f : sectionTop[forceScrollSection] - (theme::TOPBAR_Y + theme::TOPBAR_H + 18.0f));
     } else if (scrollTarget >= 0.0f) {
         const float cur = ImGui::GetScrollY();
@@ -216,7 +218,7 @@ void App::drawTopBar(float width) {
                                           ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoScrollWithMouse);
     ImDrawList* dl = ImGui::GetWindowDrawList();
     glass::panel(dl, a, b, glass::Style::Light, theme::TOPBAR_H * 0.5f);
-    dl->AddRectFilled(a, b, theme::rgba(255, 255, 255, 0.25f), theme::TOPBAR_H * 0.5f);   // a little more opaque
+    dl->AddRectFilled(a, b, theme::rgba(236, 236, 238, 0.62f), theme::TOPBAR_H * 0.5f);   // denser glass: the page scrolls under it
     const float cy = (a.y + b.y) * 0.5f;
 
     // Brand: click = scroll to top.

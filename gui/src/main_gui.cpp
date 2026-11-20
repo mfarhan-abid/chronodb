@@ -8,6 +8,7 @@
 //   --section N             with --screenshot: jump to section N first (0 overview .. 4 guided demo)
 //   --size WxH              window size (default 1440x900)
 //   --frames N              frames to render before the screenshot (default 90)
+//   --scroll PIXELS         with --screenshot: scroll the page by this many pixels first
 
 #include <cstdio>
 #include <cstdlib>
@@ -79,12 +80,14 @@ int main(int argc, char** argv) {
     bool empty = false;
     std::string shotPath;
     int shotSection = -1, frames = 90, width = 1440, height = 900;
+    float scrollY = -1.0f;
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
         if (a == "--empty") empty = true;
         else if (a == "--screenshot" && i + 1 < argc) shotPath = argv[++i];
         else if (a == "--section" && i + 1 < argc) shotSection = std::atoi(argv[++i]);
         else if (a == "--frames" && i + 1 < argc) frames = std::atoi(argv[++i]);
+        else if (a == "--scroll" && i + 1 < argc) scrollY = static_cast<float>(std::atof(argv[++i]));
         else if (a == "--size" && i + 1 < argc) std::sscanf(argv[++i], "%dx%d", &width, &height);
     }
 
@@ -124,6 +127,7 @@ int main(int argc, char** argv) {
         if (!shotPath.empty()) {
             motion::setInstant(true);
             app.forceScrollSection = shotSection;
+            app.forceScrollY = scrollY;
         }
         int frame = 0;
         while (!glfwWindowShouldClose(window)) {

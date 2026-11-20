@@ -36,13 +36,25 @@ void text(ImDrawList* dl, ImFont* font, float size, ImVec2 pos, ImU32 colour, co
 
 void spacedText(ImDrawList* dl, ImFont* font, float size, ImVec2 pos, ImU32 colour, const std::string& t,
                 float tracking, float align) {
+    // Walk whole UTF-8 characters (a middle dot is two bytes), adding `tracking` pixels after each one.
+    const char* const begin = t.c_str();
+    const char* const end = begin + t.size();
     float total = 0.0f;
-    for (std::size_t i = 0; i < t.size(); ++i) total += font->CalcTextSizeA(size, FLT_MAX, 0.0f, &t[i], &t[i] + 1).x + tracking;
+    for (const char* p = begin; p < end;) {
+        unsigned int c = 0;
+        const int n = ImTextCharFromUtf8(&c, p, end);
+        total += font->CalcTextSizeA(size, FLT_MAX, 0.0f, p, p + n).x + tracking;
+        p += n > 0 ? n : 1;
+    }
     total -= tracking;
     float x = pos.x - total * align;
-    for (std::size_t i = 0; i < t.size(); ++i) {
-        dl->AddText(font, size, ImVec2(x, pos.y), colour, &t[i], &t[i] + 1);
-        x += font->CalcTextSizeA(size, FLT_MAX, 0.0f, &t[i], &t[i] + 1).x + tracking;
+    for (const char* p = begin; p < end;) {
+        unsigned int c = 0;
+        const int n = ImTextCharFromUtf8(&c, p, end);
+        const int len = n > 0 ? n : 1;
+        dl->AddText(font, size, ImVec2(x, pos.y), colour, p, p + len);
+        x += font->CalcTextSizeA(size, FLT_MAX, 0.0f, p, p + len).x + tracking;
+        p += len;
     }
 }
 
