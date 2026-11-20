@@ -87,12 +87,6 @@ public:
     /// Numbers for the STATS meter. O(1) (counters kept at every commit).
     StatsReport stats() const;
 
-    // ---- stretch (FR-29) ----
-    /// BRANCH name [@ref]: new named head from a version. O(1).
-    Status branch(const std::string& name, const std::string& ref);
-    /// CHECKOUT name: switch the head to that branch. O(1) + D-05 hash update.
-    Status checkout(const std::string& name);
-
 private:
     NodePool pool;                     // owns every tree node (D-03)
     VersionTable versionTable;         // v0..vH, seals

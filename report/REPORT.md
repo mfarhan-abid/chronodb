@@ -23,7 +23,7 @@ ChronoDB never overwrites anything. Every change creates a new immutable version
 29 functional requirements in three groups (PRD §7):
 - **Core:** SET / GET / DEL (tombstones), GET at any version, RANGE, DIFF with statistics, ROLLBACK, BEGIN / COMMIT / ABORT, HISTORY, BLAME, AUTHOR, LOG, RUN / HELP / EXIT, STATS.
 - **Visual layer:** TREE and TREE --compare, TRACE, EXPORT (.dot / .html), PLAY, HASHVIZ.
-- **Power features:** time queries + CLOCK, tags, UNDO / REDO, KEYS prefix search, did-you-mean, VERIFY + TAMPER, polished CLI, guided DEMO story. Branches (FR-29) were a stretch goal and were **not** built.
+- **Power features:** time queries + CLOCK, tags, UNDO / REDO, KEYS prefix search, did-you-mean, VERIFY + TAMPER, polished CLI, guided DEMO story. Branches (a stretch goal) were dropped from scope.
 
 Removed from earlier drafts: real persistent deletion (we keep tombstones; see §13) and saving to disk.
 Non-functional: all structures self-written, no `std::vector/map/list/...` in core code, C++17 only, no leaks, 100,000+ operations, invalid input never crashes.
@@ -114,7 +114,7 @@ Nodes per SET grow like log n (9.4 → 12.8 → 16.1), while copy-everything gro
 Own framework (`tests/TestFramework.h`: TEST / CHECK / CHECK_EQ / SKIP) run by CTest. **179 tests pass, 0 fail, 1 skipped** (the stretch branches test).
 - **Unit:** every structure (DynamicArray, Stack, Merkle vectors, NodePool, AVL rotations and invariants, tombstones, Diff, HashTable, PointerSet, VersionTable, Clock, ChangeLog, TransactionManager, UndoRedo).
 - **Integration** through `ChronoDB`: transactions, rollback, undo/redo, tags, VERIFY/TAMPER, STATS.
-- **End-to-end golden text** through `CommandParser` with COLOR OFF and a fixed clock: every PRD §14 error row, TREE, TRACE (RR and LR rotations), HASHVIZ, STATS, LOG --graph.
+- **End-to-end golden text** through `CommandParser` with COLOR OFF and a fixed clock: every PRD §14 error row, TREE, TRACE (RR and LR rotations), HASHVIZ, STATS.
 - **Randomised:** Diff vs a brute-force reference on 300 version pairs; **AC-11** 100,000 random commands (SET/DEL/ROLLBACK/UNDO/REDO/transactions), hash table == head tree throughout; **AC-03** old versions unchanged after 100,000 further commands, then VERIFY ALL intact.
 - **Demo smoke test (AC-14):** the whole story runs with exactly the two planned errors.
 - **Memory:** leak check and sanitizers (§5).
@@ -145,7 +145,6 @@ The plan (docs/03 §2) assigned the modules below. **The git history shows that 
 - **Saving to disk** and reloading.
 - **Reclaiming garbage nodes** during a run (rotation leftovers) with mark-and-sweep.
 - **Cryptographic hashing** (SHA-256) for real security; FNV-1a is only tamper-evident.
-- **Branches** (FR-29, stretch) were not built.
 - STATS' longest-chain figure could be kept up to date to make STATS truly O(1).
 - A graphical interface; the HTML export draws at most 400 nodes.
 

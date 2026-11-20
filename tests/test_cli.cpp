@@ -82,7 +82,7 @@ TEST(range_lo_gt_hi) {
 TEST(diff_same_version) {
     ChronoDB db;
     CHECK_EQ(run(db, THREE, 3, "DIFF v2 v2"),
-             std::string("no differences\nstats: visited 0 of 2 + 2 nodes | skipped 1 shared subtrees\n"));
+             std::string("no differences\nstats: visited 0 of 2 + 2 nodes | skipped 1 shared subtree\n"));
 }
 
 TEST(diff_lists_changes) {
@@ -178,17 +178,6 @@ TEST(color_off_has_no_escape_chars) {
     CHECK(out.find('\x1b') == std::string::npos);
 }
 
-TEST(log_graph_golden) {
-    ChronoDB db;
-    const char* const setup[] = {"AUTHOR ali", "SET a 1", "TAG v1 first", "ROLLBACK v0"};
-    CHECK_EQ(run(db, setup, 4, "LOG --graph"), std::string(
-        "o v2  ali  2026-11-20 09:02  \"rollback to v0\"\n"
-        "|\n"
-        "* v1 [first]  ali  2026-11-20 09:01  \"SET a\"\n"
-        "|\n"
-        "* v0  system  ----------------  \"empty database\"\n"));
-}
-
 TEST(tree_through_cli) {
     ChronoDB db;
     const char* const setup[] = {"SET b x", "SET a x", "SET c x"};
@@ -217,4 +206,20 @@ TEST(tags_listed_and_shown_in_log) {
     ChronoDB db2;
     const std::string log = run(db2, setup, 2, "LOG");
     CHECK(log.find("\"SET a\"  [first]") != std::string::npos);
+}
+
+// ---------- GUI-01 cleanup ----------
+TEST(branch_commands_removed) {
+    CHECK(run("BRANCHES").find("unknown command") != std::string::npos);
+    CHECK(run("BRANCH x").find("unknown command") != std::string::npos);
+    CHECK(run("LOG --graph").find("wrong number of arguments") != std::string::npos);
+}
+
+TEST(singular_counts) {
+    ChronoDB db;
+    const char* const setup[] = {"SET a 1", "BEGIN", "SET b 2"};
+    CHECK_EQ(run(db, setup, 3, "ABORT"), std::string("OK transaction aborted: 1 staged change dropped, nothing changed\n"));
+    ChronoDB db2;
+    const char* const setup2[] = {"BEGIN", "SET b 2"};
+    CHECK_EQ(run(db2, setup2, 2, "COMMIT"), std::string("OK v1 created (1 change in one version)\n"));
 }

@@ -35,7 +35,6 @@ Tests use our own `tests/TestFramework.h` (TEST / CHECK / CHECK_EQ / SKIP) and r
 | — | test_dynamic_array.cpp, test_stack.cpp, test_pointer_set.cpp, test_merkle.cpp | basics, growth, deep copy, empty guards, FNV test vectors | owners |
 | AC-14 | test_demo.cpp | story_runs_without_unexpected_errors | Farhan |
 | AC-12 | leak tool | see 06_Deployment.md §4 | All |
-| AC-27 | test_branches.cpp | (stretch) | Shivam |
 
 ## 3. Edge-case checklist
 - [ ] Empty database (GET, RANGE, KEYS, DIFF v0 v0, HISTORY, BLAME, TREE, STATS, HASHVIZ, VERIFY)
@@ -65,3 +64,22 @@ Fixed seed. While building versions, record a sample of versions' full contents 
 | Date | Commit | ctest | Leak check | Notes |
 |---|---|---|---|---|
 | 2026-11-20 | M1–M6 on main | 179 passed, 0 failed, 1 skipped (stretch) | macOS leaks: 0 (tests + story); ASan/UBSan clean | report/leak_check.txt |
+
+## 7. GUI manual test checklist (GUI-08)
+Run `./build/chronodb_gui` from the project folder and tick each line.
+| # | Check | Result |
+|---|---|---|
+| G-1 | Window opens at 1440×900, can be resized down to 1280×800; text never overlaps | |
+| G-2 | Top bar stays at the top while scrolling; nav buttons scroll smoothly to each section | |
+| G-3 | Top-bar numbers match `STATS` in the console after the same commands, and count up when they change | |
+| G-4 | Search: a prefix lists matching keys; a typo offers "did you mean"; clicking selects the key | |
+| G-5 | Undo / Redo work, look disabled when impossible, and are refused during a transaction | |
+| G-6 | Add key, Load sample class, Add 1,000 random, Edit, Group changes (Commit / Cancel) all change the database as in the console | |
+| G-7 | Version scrubber and Restore change the selected version / head; the tree updates | |
+| G-8 | Time Travel: viewing grid, jump to a time (steps shown), what changed, key timeline | |
+| G-9 | Under the Hood: tree new vs shared; Try an insert plays every step (prev/play/next, speed); Apply for real adds a version | |
+| G-10 | Integrity: Verify scans the chain; Forge v3 (demo build) makes Verify stop at v3 | |
+| G-11 | Guided Demo: all 8 scenes run, the story list jumps, Exit demo returns to the overview | |
+| G-12 | Cards slide and fade in while scrolling; hover lifts buttons | |
+| G-13 | Keyboard: Cmd+Z, Cmd+Shift+Z, Cmd+F, keys 1–5 | |
+| G-14 | Below 1180 px wide the grids stack | |

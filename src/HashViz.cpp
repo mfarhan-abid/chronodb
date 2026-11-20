@@ -38,7 +38,7 @@ void hashViz(std::ostream& out, const HashTable& table, const Ansi& ansi) {
     const std::size_t longest = table.longestChain();
     std::ostringstream load;
     load << std::fixed << std::setprecision(2) << table.loadFactor();
-    out << ansi.cyan("hash table") << ' ' << table.size() << " keys" << ansi.dot() << buckets << " buckets"
+    out << ansi.cyan("hash table") << ' ' << table.size() << (table.size() == 1 ? " key" : " keys") << ansi.dot() << buckets << " buckets"
         << ansi.dot() << "load " << load.str() << ansi.dot() << "longest chain " << longest << '\n';
     if (table.size() == 0) {
         out << "(no keys)\n";

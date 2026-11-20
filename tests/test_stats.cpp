@@ -49,5 +49,5 @@ TEST(meter_golden) {
         "versions 4 | live keys 1\n"
         "path copying     #######################                 3 nodes\n"
         "copy-everything  ##############################          4 nodes  (1.3x the memory of path copying)\n"
-        "hash table 1 keys | 8 buckets | load 0.12 | longest chain 1\n"));
+        "hash table 1 key | 8 buckets | load 0.12 | longest chain 1\n"));
 }

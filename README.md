@@ -11,7 +11,9 @@ Data Structures final project — FAST-NUCES Karachi, Section B. Demo story: *"W
 
 **See it work:** `TREE` and `TREE --compare` (new vs shared nodes) · `TRACE` (every comparison, copy and rotation) · `EXPORT` to `.dot` / offline `.html` · `PLAY` time-lapse · `HASHVIZ` · `STATS` memory meter (path copying vs copy-everything).
 
-**Power features:** time queries `@"2026-11-20 18:00"` and `CLOCK` · tags (`TAG`, `@name`) · `UNDO` / `REDO` · `KEYS prefix*` · did-you-mean for typos · Merkle seals with `VERIFY` (and `TAMPER` in demo builds) · smart prompt, colours and a guided `DEMO` story · (stretch) branches.
+**Desktop GUI:** `chronodb_gui`, a one-page frosted-glass interface over the same database (see below).
+
+**Power features:** time queries `@"2026-11-20 18:00"` and `CLOCK` · tags (`TAG`, `@name`) · `UNDO` / `REDO` · `KEYS prefix*` · did-you-mean for typos · Merkle seals with `VERIFY` (and `TAMPER` in demo builds) · smart prompt, colours and a guided `DEMO` story.
 
 ## Team
 | Roll no. | Name |
@@ -32,7 +34,16 @@ ctest --test-dir build --output-on-failure
 ```
 Windows (MSYS2 UCRT64 g++ + Ninja): the same commands, then `.\build\chronodb.exe`.
 
-Story demo: start `chronodb` **from the project folder**, then type `DEMO` (with pauses) or `RUN demo/story.txt` (no pauses). Use the Debug build: `TAMPER` only exists when `CHRONODB_DEMO_TOOLS=ON`.
+### Desktop GUI
+The first build downloads Dear ImGui and GLFW automatically (internet needed once).
+```
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
+cmake --build build
+./build/chronodb_gui
+```
+Run it from the project folder (it loads fonts from `gui/assets/` and the story from `demo/`). Console only, without the GUI: `cmake -S . -B build-console -G Ninja -DCHRONODB_GUI=OFF && cmake --build build-console`.
+
+Story demo (console): start `chronodb` **from the project folder**, then type `DEMO` (with pauses) or `RUN demo/story.txt` (no pauses). Use the Debug build: `TAMPER` only exists when `CHRONODB_DEMO_TOOLS=ON`.
 
 Release build for the benchmark (no TAMPER backdoor):
 ```
