@@ -15,6 +15,7 @@
 #include "chronodb/HashTable.h"
 #include "chronodb/NodePool.h"
 #include "chronodb/PersistentAVL.h"
+#include "chronodb/PointerSet.h"
 #include "chronodb/Stats.h"
 #include "chronodb/Trace.h"
 #include "chronodb/TransactionManager.h"
@@ -111,6 +112,8 @@ private:
     int commitVersion(const AVLNode* root, const std::string& msg, std::size_t newNodes);
     /// D-05: brings the hash table and ChangeLog from oldRoot's state to newRoot's state using Diff. O(d log n) typical.
     void applyHeadChange(const AVLNode* oldRoot, const AVLNode* newRoot, int version, const char* cause);
+    /// VERIFY helper: re-hashes every node under n not yet in checked; false at the first mismatch. O(new nodes).
+    static bool nodesHashCorrectly(const AVLNode* n, PointerSet& checked);
     /// ROLLBACK/UNDO/REDO core: new head version whose root is target's root (0 new nodes). Returns the new id.
     int moveHeadTo(int target, const std::string& msg, const char* cause);
 };

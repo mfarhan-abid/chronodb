@@ -1,5 +1,8 @@
 #include "chronodb/ChronoDB.h"
 
+#include "chronodb/Merkle.h"
+#include "chronodb/PointerSet.h"
+
 // Task T-14: the facade. One method per command; it owns every module and keeps two invariants:
 //   H-1  the hash table always equals the head version's tree (every change updates both);
 //   S-1  every version is sealed when it is committed (VersionTable::commit).
@@ -295,19 +298,61 @@ Status ChronoDB::tag(const std::string& ref, const std::string& name, bool force
 }
 
 Status ChronoDB::verify(const std::string& refOrAll, int& firstBroken) const {
-    // TODO(T-26): ALL -> recompute node hashes once per unique node (PointerSet) + seal chain;
-    // one version -> recompute its tree. "all N versions intact" / "version vN forged" (FR-25).
-    (void)refOrAll;
+    // T-26 (FR-25, MENTOR_BRIEF 3.16). Two checks:
+    //   1. Every node's stored hash must equal the hash recomputed from its fields and its children's hashes.
+    //   2. Every version's seal must equal seal(previous seal, hash of its CURRENT root, author, message, time).
+    // TAMPER passes check 1 (forged nodes are honestly hashed) but fails check 2 (the root changed, the seal did not).
+    // Honest limit: FNV-1a is not cryptographic, so this is tamper-EVIDENT, not secure.
     firstBroken = -1;
-    return notImplemented("T-26");
+    if (lower(refOrAll) == "all") {
+        // VERIFY ALL: shared nodes are checked once thanks to the PointerSet: O(V + U), U = unique nodes.
+        PointerSet checked;
+        for (int v = 0; v <= versionTable.head() && firstBroken < 0; ++v) {
+            if (!nodesHashCorrectly(versionTable.rootOf(v), checked)) firstBroken = v;
+        }
+        const int badSeal = versionTable.firstBrokenSeal();
+        if (badSeal >= 0 && (firstBroken < 0 || badSeal < firstBroken)) firstBroken = badSeal;
+        if (firstBroken >= 0) {
+            return fail("version v" + std::to_string(firstBroken) + " forged: its seal no longer matches its contents");
+        }
+        return ok("all " + std::to_string(versionTable.head() + 1) + " versions intact");
+    }
+    int v = 0;
+    const Status st = resolve(refOrAll, v);
+    if (!st.ok) return st;
+    PointerSet checked;
+    const VersionInfo& info = versionTable.info(v);
+    const std::uint64_t prevSeal = v > 0 ? versionTable.info(v - 1).seal : 0;
+    const std::uint64_t rootHash = info.root != nullptr ? info.root->hash : 0;
+    const bool sealOk = rootHash == info.rootHash &&
+                        merkle::seal(prevSeal, rootHash, info.author, info.message, info.time) == info.seal;
+    if (!nodesHashCorrectly(info.root, checked) || !sealOk) {
+        firstBroken = v;
+        return fail("version v" + std::to_string(v) + " forged: its seal no longer matches its contents");
+    }
+    return ok("v" + std::to_string(v) + " intact");
+}
+
+bool ChronoDB::nodesHashCorrectly(const AVLNode* n, PointerSet& checked) {
+    if (n == nullptr || !checked.insert(n)) return true;             // empty, or already verified via another version
+    const std::uint64_t expected = merkle::nodeHash(n->key, n->value, n->deleted, n->left ? n->left->hash : 0,
+                                                    n->right ? n->right->hash : 0);
+    return expected == n->hash && nodesHashCorrectly(n->left, checked) && nodesHashCorrectly(n->right, checked);
 }
 
 Status ChronoDB::tamper(const std::string& k, const std::string& v, const std::string& ref) {
 #ifdef CHRONODB_DEMO_TOOLS
-    // TODO(T-26): build a forged tree from ref's root with k = v (new nodes only) and
-    // versionTable.forgeRootForDemo without re-sealing (D-17).
-    (void)k; (void)v; (void)ref;
-    return notImplemented("T-26");
+    // D-17 demo backdoor: build a forged tree for an OLD version (new nodes only, nothing existing is modified) and
+    // swap that version's root WITHOUT re-sealing, so VERIFY can catch it. The head is refused because that would
+    // also break H-1 (the hash table).
+    if (txn.isOpen()) return fail(BUSY);
+    int target = 0;
+    const Status st = resolve(ref, target);
+    if (!st.ok) return st;
+    if (target == versionTable.head()) return fail("TAMPER only forges past versions, not the head");
+    const AVLNode* forged = pavl::insert(pool, versionTable.rootOf(target), k, v, target);
+    versionTable.forgeRootForDemo(target, forged);
+    return ok("v" + std::to_string(target) + " forged in memory: " + k + " = " + v + " (seals NOT updated, demo backdoor)");
 #else
     (void)k; (void)v; (void)ref;
     return fail("TAMPER is only available in demo builds");

@@ -82,3 +82,42 @@ TEST(old_versions_unchanged_after_100k_updates) {
     CHECK(allSame);
     CHECK_EQ(roots.size(), static_cast<std::size_t>(early + later + 1));
 }
+
+// ---------- AC-03 full version (T-26): DEL / ROLLBACK / UNDO / REDO / transactions, then VERIFY ALL ----------
+#include "chronodb/ChronoDB.h"
+
+TEST(full_history_unchanged_after_100k_commands_and_verify_all) {
+    std::mt19937 rng(777);
+    ChronoDB db;
+    const int keySpace = 300;
+    auto randomCommand = [&](int i) {
+        const std::string key = "k" + std::to_string(rng() % keySpace);
+        switch (rng() % 8) {
+            case 0: db.del(key); break;
+            case 1: db.rollback("v" + std::to_string(rng() % (db.versions().head() + 1))); break;
+            case 2: db.undo(); break;
+            case 3: db.redo(); break;
+            case 4: db.begin(); db.set(key, "t" + std::to_string(i)); db.commit(""); break;
+            default: db.set(key, std::to_string(i)); break;
+        }
+    };
+    for (int i = 0; i < 3000; ++i) randomCommand(i);
+    const int sampleCount = 25;
+    int sampled[sampleCount];
+    DynamicArray<KeyValue> snapshots[sampleCount];
+    for (int s = 0; s < sampleCount; ++s) {
+        sampled[s] = 1 + static_cast<int>(rng() % static_cast<unsigned>(db.versions().head()));
+        dump(db.versions().rootOf(sampled[s]), snapshots[s]);
+    }
+    for (int i = 3000; i < 103000; ++i) randomCommand(i);
+    bool allSame = true;
+    for (int s = 0; s < sampleCount; ++s) {
+        DynamicArray<KeyValue> now;
+        dump(db.versions().rootOf(sampled[s]), now);
+        if (!sameContents(snapshots[s], now)) allSame = false;
+    }
+    CHECK(allSame);
+    int firstBroken = 0;
+    CHECK(db.verify("ALL", firstBroken).ok);
+    CHECK_EQ(firstBroken, -1);
+}
