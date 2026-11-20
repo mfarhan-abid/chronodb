@@ -74,11 +74,11 @@ void refreshPresets(App& app) {
         else if (k == TraceEvent::DONE && none.empty()) none = key;
     }
     presets.keys[0] = single.empty() ? "25k-0350:DS" : single;
-    presets.labels[0] = single.empty() ? "single rotation" : singleLabel;
+    presets.labels[0] = single.empty() ? "needs more keys" : singleLabel;
     presets.keys[1] = none.empty() ? "25k-0999:DS" : none;
     presets.labels[1] = "no rotation";
     presets.keys[2] = dbl.empty() ? "25k-0700:DS" : dbl;
-    presets.labels[2] = dbl.empty() ? "double rotation" : dblLabel;
+    presets.labels[2] = dbl.empty() ? "needs more keys" : dblLabel;
 }
 
 // Builds the step list from a recorded sandbox insert (see the file comment).
@@ -91,21 +91,21 @@ void preview(App& app, const std::string& key, const std::string& value) {
     st.steps.clear();
     st.steps.push_back(HoodStep{"v" + std::to_string(head) + ": the tree before inserting " + TreeView::shortLabel(key), before, "", ""});
     int copies = 0;
-    bool switched = false;
+    const AVLNode* shown = before;          // switches to the new tree at the rotation and stays there
     for (std::size_t i = 0; i < rec.events.size(); ++i) {
         const TraceEvent& e = rec.events[i];
         const std::string k = TreeView::shortLabel(e.key);
         switch (e.kind) {
-            case TraceEvent::GO_LEFT: st.steps.push_back(HoodStep{"Compare with " + k + ": smaller, go left", before, e.key, ""}); break;
-            case TraceEvent::GO_RIGHT: st.steps.push_back(HoodStep{"Compare with " + k + ": larger, go right", before, e.key, ""}); break;
-            case TraceEvent::CREATE: st.steps.push_back(HoodStep{"Create leaf " + k + ": new node #" + std::to_string(++copies), before, "", ""}); break;
-            case TraceEvent::COPY: st.steps.push_back(HoodStep{"Copy " + k + " (new #" + std::to_string(++copies) + "): the old " + k + " is untouched", before, e.key, ""}); break;
+            case TraceEvent::GO_LEFT: st.steps.push_back(HoodStep{"Compare with " + k + ": smaller, go left", shown, e.key, ""}); break;
+            case TraceEvent::GO_RIGHT: st.steps.push_back(HoodStep{"Compare with " + k + ": larger, go right", shown, e.key, ""}); break;
+            case TraceEvent::CREATE: st.steps.push_back(HoodStep{"Create leaf " + k + ": new node #" + std::to_string(++copies), shown, "", ""}); break;
+            case TraceEvent::COPY: st.steps.push_back(HoodStep{"Copy " + k + " (new #" + std::to_string(++copies) + "): the old " + k + " is untouched", shown, e.key, ""}); break;
             case TraceEvent::IMBALANCE:
-                st.steps.push_back(HoodStep{"Balance factor at " + k + " is " + (e.balance > 0 ? "+" : "") + std::to_string(e.balance) + ": too tall", before, "", e.key});
+                st.steps.push_back(HoodStep{"Balance factor at " + k + " is " + (e.balance > 0 ? "+" : "") + std::to_string(e.balance) + ": too tall", shown, "", e.key});
                 break;
             case TraceEvent::ROTATE_LL: case TraceEvent::ROTATE_RR: case TraceEvent::ROTATE_LR: case TraceEvent::ROTATE_RL:
+                shown = after;
                 st.steps.push_back(HoodStep{rotationName(e.kind) + ": " + std::to_string(e.nodesCreated) + " new nodes, old ones untouched", after, e.key, ""});
-                switched = true;
                 break;
             case TraceEvent::DONE:
                 st.steps.push_back(HoodStep{"v" + std::to_string(head + 1) + " would have " + std::to_string(e.nodesCreated) + " new nodes, " +
@@ -114,7 +114,6 @@ void preview(App& app, const std::string& key, const std::string& value) {
             default: break;
         }
     }
-    (void)switched;
     st.step = 0;
     st.playing = true;
     st.stepStarted = motion::now();
@@ -278,7 +277,8 @@ void memoryCard(App& app, ImDrawList* dl, const Rect& r) {
     }
     const double ratio = p <= 0 ? 0.0 : c / p;
     char big[32], line1[64], line2[64];
-    std::snprintf(big, sizeof big, ratio >= 100 ? "%.0f\xC3\x97" : "%.1f\xC3\x97", ratio);
+    if (ratio <= 0.0) std::snprintf(big, sizeof big, "\xE2\x80\x93");
+    else std::snprintf(big, sizeof big, ratio >= 100 ? "%.0f\xC3\x97" : "%.1f\xC3\x97", ratio);
     std::snprintf(line1, sizeof line1, "%.0f nodes", p);
     std::snprintf(line2, sizeof line2, "%.0f nodes", c);
     ui::text(dl, f.numL, 44.0f, ImVec2(x, r.a.y + 76), theme::INK, big);

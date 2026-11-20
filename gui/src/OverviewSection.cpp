@@ -525,7 +525,8 @@ void bottomRow(App& app, ImDrawList* dl, const Rect& tree, const Rect& memory, c
     card(dl, memory, false, theme::R_CARD - 4);
     const float ratio = s.nodesAllocated == 0 ? 0.0f : static_cast<float>(s.copyEverythingNodes) / static_cast<float>(s.nodesAllocated);
     char buf[32];
-    std::snprintf(buf, sizeof buf, "%.1f\xC3\x97", static_cast<double>(motion::countUp(ImGui::GetID("ratio"), ratio)));
+    if (ratio <= 0.0f) std::snprintf(buf, sizeof buf, "\xE2\x80\x93");   // nothing stored yet
+    else std::snprintf(buf, sizeof buf, "%.1f\xC3\x97", static_cast<double>(motion::countUp(ImGui::GetID("ratio"), ratio)));
     ui::text(dl, f.semibold, 16.0f, ImVec2(memory.a.x + 20, memory.a.y + 30), theme::TEXT, "Memory saved");
     ui::text(dl, f.ui, 13.0f, ImVec2(memory.a.x + 20, memory.a.y + 54), theme::MUTED, "vs full copy");
     ui::progress(dl, ImVec2(memory.a.x + 20, memory.a.y + 78), ImVec2(memory.a.x + memory.w() * 0.46f, memory.a.y + 84),

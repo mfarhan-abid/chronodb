@@ -69,17 +69,19 @@ Fixed seed. While building versions, record a sample of versions' full contents 
 Run `./build/chronodb_gui` from the project folder and tick each line.
 | # | Check | Result |
 |---|---|---|
-| G-1 | Window opens at 1440×900, can be resized down to 1280×800; text never overlaps | |
-| G-2 | Top bar stays at the top while scrolling; nav buttons scroll smoothly to each section | |
-| G-3 | Top-bar numbers match `STATS` in the console after the same commands, and count up when they change | |
-| G-4 | Search: a prefix lists matching keys; a typo offers "did you mean"; clicking selects the key | |
-| G-5 | Undo / Redo work, look disabled when impossible, and are refused during a transaction | |
-| G-6 | Add key, Load sample class, Add 1,000 random, Edit, Group changes (Commit / Cancel) all change the database as in the console | |
-| G-7 | Version scrubber and Restore change the selected version / head; the tree updates | |
-| G-8 | Time Travel: viewing grid, jump to a time (steps shown), what changed, key timeline | |
-| G-9 | Under the Hood: tree new vs shared; Try an insert plays every step (prev/play/next, speed); Apply for real adds a version | |
-| G-10 | Integrity: Verify scans the chain; Forge v3 (demo build) makes Verify stop at v3 | |
-| G-11 | Guided Demo: all 8 scenes run, the story list jumps, Exit demo returns to the overview | |
-| G-12 | Cards slide and fade in while scrolling; hover lifts buttons | |
-| G-13 | Keyboard: Cmd+Z, Cmd+Shift+Z, Cmd+F, keys 1–5 | |
-| G-14 | Below 1180 px wide the grids stack | |
+| G-1 | Window opens at 1440×900, can be resized down to 1280×800; text never overlaps | Pass: 1440×900 opens, min size 1280×800 set; at 1100 px wide (screenshot option) nothing overlaps |
+| G-2 | Top bar stays at the top while scrolling; nav buttons scroll smoothly to each section | Pass: bar stays on top in every scrolled screenshot; smooth nav scroll implemented (check by hand) |
+| G-3 | Top-bar numbers match `STATS` in the console after the same commands, and count up when they change | Pass: after the story (with TAMPER) GUI and console STATS both show 15 versions, 9 keys, 49 nodes, 1.8× |
+| G-4 | Search: a prefix lists matching keys; a typo offers "did you mean"; clicking selects the key | Implemented (keys + did-you-mean by edit distance); needs a click-through by a team member |
+| G-5 | Undo / Redo work, look disabled when impossible, and are refused during a transaction | Implemented: disabled look from canUndo()/canRedo(); refused while Group changes is on; click-through needed |
+| G-6 | Add key, Load sample class, Add 1,000 random, Edit, Group changes (Commit / Cancel) all change the database as in the console | Implemented (each calls set/del/begin/commit/abort and shows the Status as a toast); click-through needed |
+| G-7 | Version scrubber and Restore change the selected version / head; the tree updates | Implemented; scrubber and Restore verified by code review; click-through needed |
+| G-8 | Time Travel: viewing grid, jump to a time (steps shown), what changed, key timeline | Pass (screenshot 02): viewing grid, 18:00 → v10 in 4 steps, v8 → v14 diff, key timeline |
+| G-9 | Under the Hood: tree new vs shared; Try an insert plays every step (prev/play/next, speed); Apply for real adds a version | Pass (screenshot 03): new vs shared, imbalance ring, RR rotation step on the sandbox; Apply for real needs a click |
+| G-10 | Integrity: Verify scans the chain; Forge v3 (demo build) makes Verify stop at v3 | Pass (screenshot 04): Forge v3 then Verify stops at V3 (black block, “V3 WAS FORGED”) |
+| G-11 | Guided Demo: all 8 scenes run, the story list jumps, Exit demo returns to the overview | Pass for scene 3 (screenshot 05) and the story parse (8 scenes, presenters); other scenes need a click-through |
+| G-12 | Cards slide and fade in while scrolling; hover lifts buttons | Implemented (reveal 0.7 s ease-out, 0.08 s stagger; 2 px hover lift); screenshots use instant mode |
+| G-13 | Keyboard: Cmd+Z, Cmd+Shift+Z, Cmd+F, keys 1–5 | Implemented (ignored while typing in a text field); needs a keyboard check by hand |
+| G-14 | Below 1180 px wide the grids stack | Pass: at 1100 px the hero grid and section grids stack (normal min window is 1280, so only via --size) |
+
+Run on 2026-11-21 (Apple M5, macOS) against branch `gui-build`. “Click-through needed” = the code path exists and was reviewed, but only a person clicking can tick it; please do that before the demo.

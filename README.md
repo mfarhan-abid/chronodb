@@ -41,7 +41,9 @@ cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
 cmake --build build
 ./build/chronodb_gui
 ```
-Run it from the project folder (it loads fonts from `gui/assets/` and the story from `demo/`). Console only, without the GUI: `cmake -S . -B build-console -G Ninja -DCHRONODB_GUI=OFF && cmake --build build-console`.
+Run it from the project folder (it loads fonts from `gui/assets/` and the story from `demo/`). It starts with the story's sample data; `./build/chronodb_gui --empty` starts with an empty database.
+
+One scrolling page with a sticky glass top bar: **Overview** (selected key, toolbar, CHRONODB wordmark with the floating tree and a version scrubber, version list with Restore), **Time Travel**, **Under the Hood** (step-by-step insert on a sandbox), **Integrity** (verify / forge) and **Guided Demo**. Keyboard: Cmd+Z undo, Cmd+Shift+Z redo, Cmd+F search, 1–5 jump to a section. Screenshots: [report/screens/](report/screens/). Screenshot mode (used for the report): `./build/chronodb_gui --screenshot out.bmp --section 2` (see the top of `gui/src/main_gui.cpp`). Console only, without the GUI: `cmake -S . -B build-console -G Ninja -DCHRONODB_GUI=OFF && cmake --build build-console`.
 
 Story demo (console): start `chronodb` **from the project folder**, then type `DEMO` (with pauses) or `RUN demo/story.txt` (no pauses). Use the Debug build: `TAMPER` only exists when `CHRONODB_DEMO_TOOLS=ON`.
 

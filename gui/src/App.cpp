@@ -201,6 +201,20 @@ void App::frame(float width, float height) {
 }
 
 void App::handleKeyboard() {
+    // GUI-08: Cmd/Ctrl+Z undo, Cmd/Ctrl+Shift+Z redo, Cmd/Ctrl+F search, 1-5 jump to a section.
+    // Ignored while a text field has focus, so typing "1" in a roll number never scrolls the page.
+    const ImGuiIO& io = ImGui::GetIO();
+    if (io.WantTextInput) return;
+    const bool cmd = io.KeyCtrl || io.KeySuper;
+    if (cmd && ImGui::IsKeyPressed(ImGuiKey_Z, false)) {
+        if (txnOpen) report(Status{false, "finish the transaction first"});
+        else report(io.KeyShift ? db.redo() : db.undo());
+    }
+    if (cmd && ImGui::IsKeyPressed(ImGuiKey_F, false)) openSearch = true;
+    if (!cmd) {
+        const ImGuiKey keys[] = {ImGuiKey_1, ImGuiKey_2, ImGuiKey_3, ImGuiKey_4, ImGuiKey_5};
+        for (int i = 0; i < SECTION_COUNT; ++i) if (ImGui::IsKeyPressed(keys[i], false)) scrollTo(i);
+    }
 }
 
 // ---------------------------------------------------------------- top bar (§7.1)
@@ -261,7 +275,10 @@ void App::drawTopBar(float width) {
         report(txnOpen ? Status{false, "finish the transaction first"} : db.undo());
     }
     rx -= 54.0f;
-    if (ui::roundButton("search", ImVec2(rx, cy), 46, fonts::icon::SEARCH, ui::Tone::Ink)) ui::openPopover("search_pop");
+    if (ui::roundButton("search", ImVec2(rx, cy), 46, fonts::icon::SEARCH, ui::Tone::Ink) || openSearch) {
+        openSearch = false;
+        ui::openPopover("search_pop");
+    }
     const float statsRight = rx - 23.0f - 22.0f;
 
     // Live stats with count-up, laid out between the navigation and the buttons.
@@ -282,7 +299,8 @@ void App::drawTopBar(float width) {
         ui::text(dl, f.ui, 13.0f, ImVec2(sx + 16, cy - 16), theme::MUTED, stats[i].l1);
         ui::text(dl, f.ui, 13.0f, ImVec2(sx + 16, cy + 0), theme::MUTED, stats[i].l2);
         const float v = motion::countUp(ImGui::GetID(stats[i].l1), stats[i].value);
-        if (stats[i].ratio) std::snprintf(memory, sizeof memory, "%.1f\xC3\x97", static_cast<double>(v));
+        if (stats[i].ratio && stats[i].value <= 0.0f) std::snprintf(memory, sizeof memory, "\xE2\x80\x93");
+        else if (stats[i].ratio) std::snprintf(memory, sizeof memory, "%.1f\xC3\x97", static_cast<double>(v));
         else std::snprintf(memory, sizeof memory, "%d", static_cast<int>(v + 0.5f));
         const float lw = ui::textWidth(f.ui, 13.0f, stats[i].l1) > ui::textWidth(f.ui, 13.0f, stats[i].l2)
                              ? ui::textWidth(f.ui, 13.0f, stats[i].l1) : ui::textWidth(f.ui, 13.0f, stats[i].l2);

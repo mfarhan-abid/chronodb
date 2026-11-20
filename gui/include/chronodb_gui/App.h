@@ -81,6 +81,7 @@ private:
 
     DynamicArray<Toast> toasts;
     float scrollTarget = -1.0f;
+    bool openSearch = false;           // Cmd/Ctrl+F asks the top bar to open the search popover
     char searchBuffer[64] = "";
     char authorBuffer[32] = "";
 };
