@@ -1,0 +1,18 @@
+ChronoDB leak check (AC-12) — macOS leaks --atExit, Debug build, 2026-11-20 21:26, commit cb15f08
+
+== 1. Test binary: leaks --atExit -- ./build/chronodb_tests
+179 passed, 0 failed, 1 skipped
+Process:         chronodb_tests [31771]
+Parent Process:  leaks [31769]
+Physical footprint:         151.2M
+Process 31771: 0 leaks for 0 total leaked bytes.
+
+== 2. Story demo: leaks --atExit -- ./build/chronodb  (input: RUN demo/story.txt, PLAY delay 0)
+Process:         chronodb [31784]
+Parent Process:  leaks [31782]
+Physical footprint:         3616K
+Process 31784: 0 leaks for 0 total leaked bytes.
+
+== 3. AddressSanitizer + UBSan build (cmake -DCHRONODB_ASAN=ON): ./build-asan/chronodb_tests
+179 passed, 0 failed, 1 skipped
+(no ASan/UBSan reports printed)

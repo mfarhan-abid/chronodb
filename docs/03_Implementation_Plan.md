@@ -89,37 +89,37 @@ GitHub Issues: one per task, labelled with the owner (created by Claude Code in 
 
 | Task | Owner | Status | PR | Notes |
 |---|---|---|---|---|
-| T-00 | All | todo | | |
-| T-01 | Shivam | todo | | |
-| T-02 | Farhan | todo | | |
-| T-03 | Shivam | todo | | |
-| T-04 | Hamza | todo | | |
-| T-05 | Hamza | todo | | |
-| T-06 | Hamza | todo | | |
-| T-07 | Hamza | todo | | |
-| T-08 | Shivam | todo | | |
-| T-09 | Shivam | todo | | |
-| T-10 | Farhan | todo | | |
-| T-11 | Farhan | todo | | |
-| T-12 | Shivam | todo | | |
-| T-13 | Shivam | todo | | |
-| T-14 | Farhan | todo | | |
-| T-15 | Hamza | todo | | |
-| T-16 | Hamza | todo | | |
-| T-17 | Hamza | todo | | |
-| T-18 | Hamza | todo | | |
-| T-19 | Hamza | todo | | |
-| T-20 | Shivam | todo | | |
-| T-21 | Farhan | todo | | |
-| T-22 | Farhan | todo | | |
-| T-23 | Shivam | todo | | |
-| T-24 | Shivam | todo | | |
-| T-25 | Farhan | todo | | |
-| T-26 | Shivam | todo | | |
-| T-27 | Farhan | todo | | |
-| T-28 | Farhan + all | todo | | |
-| T-29 | Hamza | todo | | |
-| T-30 | All | todo | | |
+| T-00 | All | doing | | D-03 recorded; headers still to be confirmed by Hamza + Shivam | | |
+| T-01 | Shivam | done | | |
+| T-02 | Farhan | done | | |
+| T-03 | Shivam | done | | |
+| T-04 | Hamza | done | | |
+| T-05 | Hamza | done | | |
+| T-06 | Hamza | done | | |
+| T-07 | Hamza | done | | |
+| T-08 | Shivam | done | | |
+| T-09 | Shivam | done | | |
+| T-10 | Farhan | done | | |
+| T-11 | Farhan | done | | |
+| T-12 | Shivam | done | | |
+| T-13 | Shivam | done | | |
+| T-14 | Farhan | done | | |
+| T-15 | Hamza | done | | |
+| T-16 | Hamza | done | | |
+| T-17 | Hamza | done | | |
+| T-18 | Hamza | done | | |
+| T-19 | Hamza | done | | |
+| T-20 | Shivam | done | | |
+| T-21 | Farhan | done | | |
+| T-22 | Farhan | done | | |
+| T-23 | Shivam | done | | |
+| T-24 | Shivam | done | | |
+| T-25 | Farhan | done | | |
+| T-26 | Shivam | done | | |
+| T-27 | Farhan | done | | |
+| T-28 | Farhan + all | done | | |
+| T-29 | Hamza | done | | |
+| T-30 | All | review | | leak check saved (report/leak_check.txt); report draft report/REPORT.md | | |
 | T-31 | All | todo | | |
 | T-32 | Shivam | todo | | stretch |
 

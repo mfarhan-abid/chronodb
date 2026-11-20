@@ -64,5 +64,7 @@ Exports go to `exports/` (open `exports/sharing.html` in a browser). Leak check 
 - [docs/06_Deployment.md](docs/06_Deployment.md) — build, release, leak check, submission
 - [docs/07_Glossary.md](docs/07_Glossary.md) — terms
 - [docs/08_Demo_Story.md](docs/08_Demo_Story.md) — the story demo and viva questions
+- [report/REPORT.md](report/REPORT.md) — final report draft (benchmark, complexity audit, testing)
 - [report/REPORT_OUTLINE.md](report/REPORT_OUTLINE.md) — final report outline
+- [report/leak_check.txt](report/leak_check.txt) — leak-check evidence (AC-12)
 - [VS_CODE_SETUP_AND_ROADMAP.md](VS_CODE_SETUP_AND_ROADMAP.md) — setup and 8-week roadmap

@@ -64,3 +64,4 @@ Fixed seed. While building versions, record a sample of versions' full contents 
 ## 6. Test log
 | Date | Commit | ctest | Leak check | Notes |
 |---|---|---|---|---|
+| 2026-11-20 | M1–M6 on main | 179 passed, 0 failed, 1 skipped (stretch) | macOS leaks: 0 (tests + story); ASan/UBSan clean | report/leak_check.txt |
