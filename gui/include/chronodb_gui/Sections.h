@@ -42,6 +42,7 @@ struct TimeTravelState {
     int lastResult = -1;
     int steps = 0;
     DynamicArray<int> probes;           // binary-search midpoints, for the dot strip
+    bool autoJumped = false;            // the default chip runs once on first draw (without selecting)
 };
 float drawTimeTravel(App& app, ImVec2 origin, float width);
 
