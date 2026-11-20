@@ -579,7 +579,7 @@ void bottomRow(App& app, ImDrawList* dl, const Rect& tree, const Rect& memory, c
     dl->AddCircleFilled(ImVec2(icx, integ.a.y + 88), 38.0f, theme::rgba(255, 255, 255, 0.10f), 48);
     ui::text(dl, f.iconL, 34.0f, ImVec2(icx, integ.a.y + 70), theme::ON_DARK, fonts::icon::SHIELD_CHECK, 0.5f);
     ui::text(dl, f.titleL, 32.0f, ImVec2(icx, integ.a.y + 136), theme::ON_DARK, "INTEGRITY", 0.5f);
-    const int sealed = app.db.versions().head();
+    const int sealed = app.db.versions().head() + 1;   // v0..head, same count as the Integrity section
     ui::text(dl, f.ui, 14.0f, ImVec2(icx, integ.a.y + 188), theme::ON_DARK_MUTED,
              std::to_string(sealed) + (sealed == 1 ? " version sealed" : " versions sealed"), 0.5f);
     if (ui::hit("to_integrity", integ.a, integ.b)) app.scrollTo(INTEGRITY);

@@ -82,6 +82,8 @@ struct IntegrityState {
     int forged = -1;                    // version found forged (-1 none)
     bool verified = false;
     std::string status = "Not verified yet";
+    bool startVerify = false;           // screenshot option: run Verify once (after a forge if forgeFirst)
+    bool forgeFirst = false;
 };
 float drawIntegrity(App& app, ImVec2 origin, float width);
 
