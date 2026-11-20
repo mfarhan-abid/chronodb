@@ -1,9 +1,11 @@
 #include "chronodb/CommandParser.h"
 
+#include <chrono>
 #include <iomanip>
 #include <iostream>
 #include <sstream>
 #include <string>
+#include <thread>
 
 #include "chronodb/Demo.h"
 #include "chronodb/Exporter.h"
@@ -531,7 +533,8 @@ bool CommandParser::execute(const std::string& line, std::ostream& out) {
         }
         const bool written = dot ? exporter::toDot(file, ra, va, rb, vb) : exporter::toHtml(file, ra, va, rb, vb);
         if (written) out << ansi.okMark() << " wrote " << file << '\n';
-        else fail("cannot write file");
+        else fail(html ? "cannot write file (an .html picture is limited to 400 nodes; use .dot for bigger trees)"
+                       : "cannot write file");
     } else if (cmd == "PLAY") {
         if (!looksLikeRef(a[0], false)) { fail(badRef(a[0])); return true; }
         if (!looksLikeRef(a[1], false)) { fail(badRef(a[1])); return true; }
@@ -541,11 +544,24 @@ bool CommandParser::execute(const std::string& line, std::ostream& out) {
         const AVLNode* ra = nullptr;
         const AVLNode* rb = nullptr;
         if (!rootOfRef(a[0], va, ra) || !rootOfRef(a[1], vb, rb)) return true;
-        // TODO(Hamza, T-19): for v from va to vb (backwards if va > vb): clear the screen (only if colour is on),
-        // print "frame v", draw db.versions().rootOf(v) with TreePrinter, wait delayMs with std::this_thread::sleep_for.
-        // Read-only: the database must be unchanged afterwards (AC-18).
-        (void)delayMs;
-        fail("PLAY not implemented yet (T-19)");
+        // Task T-19 (FR-18): redraw the tree for every version from A to B (backwards if A > B), like a time-lapse.
+        // Read-only (AC-18): it only reads roots. The screen is cleared between frames only with colour on and a delay.
+        (void)ra; (void)rb;
+        TreePrinter printer(ansi);
+        const int step = va <= vb ? 1 : -1;
+        const int frames = (va <= vb ? vb - va : va - vb) + 1;
+        int frame = 0;
+        for (int v = va;; v += step) {
+            ++frame;
+            if (ansi.on() && delayMs > 0) out << "\x1b[2J\x1b[H";
+            const VersionInfo& vi = db.versions().info(v);
+            out << ansi.cyan("frame " + std::to_string(frame) + "/" + std::to_string(frames)) << "  "
+                << ansi.bold("v" + std::to_string(v)) << "  " << vi.author << "  \"" << vi.message << "\"\n";
+            printer.print(out, db.versions().rootOf(v));
+            out << std::flush;
+            if (delayMs > 0) std::this_thread::sleep_for(std::chrono::milliseconds(delayMs));
+            if (v == vb) break;
+        }
     } else if (cmd == "HASHVIZ") {
         hashViz(out, db.table(), ansi);
     } else if (cmd == "STATS") {
