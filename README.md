@@ -13,7 +13,7 @@ Data Structures final project — FAST-NUCES Karachi, Section B. Demo story: *"W
 
 **Desktop GUI:** `chronodb_gui`, a one-page frosted-glass interface over the same database (see below).
 
-**Power features:** time queries `@"2026-11-20 18:00"` and `CLOCK` · tags (`TAG`, `@name`) · `UNDO` / `REDO` · `KEYS prefix*` · did-you-mean for typos · Merkle seals with `VERIFY` (and `TAMPER` in demo builds) · smart prompt, colours and a guided `DEMO` story.
+**Power features:** time queries `@"2026-11-20 18:00"` and `CLOCK` · tags (`TAG`, `@name`) · `UNDO` / `REDO` · `KEYS prefix*` · did-you-mean for typos · Merkle seals with `VERIFY` (and `TAMPER` in demo builds) · smart prompt and colours; the guided story lives in the GUI (Guided Demo / Watch the demo).
 
 ## Team
 | Roll no. | Name |
@@ -47,7 +47,7 @@ Run it from the project folder (it loads fonts from `gui/assets/` and the story 
 
 One scrolling page with a sticky glass top bar: **Overview** (selected key, toolbar, CHRONODB wordmark with the floating tree and a version scrubber, version list with Restore), **Time Travel**, **Under the Hood** (step-by-step insert on a sandbox), **Integrity** (verify / forge) and **Guided Demo**. Keyboard: Cmd+Z undo, Cmd+Shift+Z redo, Cmd+F search, 1–5 jump to a section. Screenshots: [report/screens/](report/screens/). Screenshot mode (used for the report): `./build/chronodb_gui --screenshot out.bmp --section 2` (see the top of `gui/src/main_gui.cpp`). Console only, without the GUI: `cmake -S . -B build-console -G Ninja -DCHRONODB_GUI=OFF && cmake --build build-console`.
 
-Story demo (console): start `chronodb` **from the project folder**, then type `DEMO` (with pauses) or `RUN demo/story.txt` (no pauses). Use the Debug build: `TAMPER` only exists when `CHRONODB_DEMO_TOOLS=ON`.
+Story script (console, expert mode): start `chronodb --commands` **from the project folder**, then type `RUN demo/story.txt`. Use the Debug build: `TAMPER` only exists when `CHRONODB_DEMO_TOOLS=ON`.
 
 Release build for the benchmark (no TAMPER backdoor):
 ```

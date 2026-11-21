@@ -28,7 +28,7 @@ int main() {
     std::cout << ansi.cyan(BANNER) << '\n'
               << "  a time-travel key-value store that shows its own data structures\n"
               << "  head " << ansi.bold("v" + std::to_string(db.versions().head())) << ansi.dot()
-              << db.stats().liveKeys << " keys" << ansi.dot() << "type HELP, or DEMO for the story\n\n";
+              << db.stats().liveKeys << " keys" << ansi.dot() << "type HELP for the commands\n\n";
 
     std::string line;
     while (true) {

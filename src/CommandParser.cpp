@@ -2,26 +2,25 @@
 
 #include <chrono>
 #include <iomanip>
+#include <fstream>
 #include <iostream>
 #include <sstream>
 #include <string>
 #include <thread>
 
-#include "chronodb/Demo.h"
 #include "chronodb/Exporter.h"
 #include "chronodb/HashViz.h"
 #include "chronodb/Suggest.h"
 #include "chronodb/TreePrinter.h"
 
 // Interface layer, written at T-00 (allowed by CLAUDE.md §2): tokenizer, argument checks, version-reference
-// syntax, HELP, COLOR, TRACE wiring, RUN/DEMO, and printing. Every database operation goes through ChronoDB.
+// syntax, HELP, COLOR, TRACE wiring, RUN, and printing. Every database operation goes through ChronoDB.
 // No std containers: tokens live in a fixed array, lists come back in our DynamicArray.
 
 namespace {
 
 const int MAX_TOKENS = 16;
 const int MAX_RUN_DEPTH = 8;
-const char* const DEFAULT_STORY = "demo/story.txt";
 
 struct Tokens {
     std::string items[MAX_TOKENS];
@@ -67,16 +66,15 @@ const CommandInfo COMMANDS[] = {
     {"TAMPER",   3, 3, "TAMPER key value @ref",          "(demo builds only) forge an old version",                     "TAMPER 25k-0580:DS 40 @v3"},
     {"COLOR",    1, 1, "COLOR ON|OFF",                   "turn colours and symbols on or off",                          "COLOR OFF"},
     {"RUN",      1, 1, "RUN file",                       "run commands from a file, without pauses",                    "RUN demo/quick.txt"},
-    {"DEMO",     0, 1, "DEMO [file]",                    "guided story with pauses (default demo/story.txt)",           "DEMO"},
     {"HELP",     0, 1, "HELP [command]",                 "list commands, or show one command in detail",                "HELP DIFF"},
-    {"EXIT",     0, 0, "EXIT",                           "quit (inside RUN/DEMO: stop that file)",                      "EXIT"},
+    {"EXIT",     0, 0, "EXIT",                           "quit (inside RUN: stop that file)",                      "EXIT"},
 };
 const std::size_t COMMAND_COUNT = sizeof(COMMANDS) / sizeof(COMMANDS[0]);
 
 const char* const COMMAND_NAMES[] = {
     "SET", "GET", "DEL", "RANGE", "KEYS", "DIFF", "ROLLBACK", "UNDO", "REDO", "BEGIN", "COMMIT", "ABORT",
     "HISTORY", "BLAME", "AUTHOR", "LOG", "TAG", "TAGS", "CLOCK", "TREE", "TRACE", "EXPORT", "PLAY", "HASHVIZ",
-    "STATS", "VERIFY", "TAMPER", "COLOR", "RUN", "DEMO", "HELP", "EXIT",
+    "STATS", "VERIFY", "TAMPER", "COLOR", "RUN", "HELP", "EXIT",
 };
 static_assert(sizeof(COMMAND_NAMES) / sizeof(COMMAND_NAMES[0]) == sizeof(COMMANDS) / sizeof(COMMANDS[0]),
               "COMMAND_NAMES must list every command");
@@ -266,17 +264,39 @@ std::string CommandParser::prompt() const {
     return p + "]> ";
 }
 
-void CommandParser::runScript(const std::string& file, std::ostream& out, bool pauses) {
+void CommandParser::runScript(const std::string& file, std::ostream& out) {
+    // RUN file: every line is echoed after the prompt and executed. Lines starting with '#' are comments, except
+    // "#SCENE title" and "#SAY text" (used by demo/story.txt), which are printed as narration. EXIT stops the file.
     if (runDepth >= MAX_RUN_DEPTH) {
         out << ansi.errMark() << " scripts nested too deeply (limit " << MAX_RUN_DEPTH << ")\n";
         return;
     }
+    std::ifstream in(file);
+    if (!in) {
+        out << ansi.errMark() << " cannot open file '" << file << "'\n";
+        return;
+    }
     ++runDepth;
-    Demo demo(*this, std::cin);
-    const bool opened = demo.run(file, out, pauses);
+    std::string line;
+    int lineNo = 0;
+    while (std::getline(in, line)) {
+        ++lineNo;
+        if (!line.empty() && line[line.size() - 1] == '\r') line.erase(line.size() - 1);
+        const std::size_t first = line.find_first_not_of(" \t");
+        if (first == std::string::npos) continue;
+        if (line[first] == '#') {
+            if (line.compare(first, 6, "#SCENE") == 0) out << "\n=== " << line.substr(first + 6 + (line.size() > first + 6 ? 1 : 0)) << " ===\n";
+            else if (line.compare(first, 4, "#SAY") == 0) out << "  \"" << line.substr(first + 4 + (line.size() > first + 4 ? 1 : 0)) << "\"\n";
+            continue;
+        }
+        out << prompt() << line << '\n';
+        if (!execute(line, out)) {
+            out << "(EXIT at " << file << " line " << lineNo << ": script stopped)\n";
+            break;
+        }
+    }
     --runDepth;
-    if (!opened) out << ansi.errMark() << " cannot open file '" << file << "'\n";
-    else out << ansi.grey("-- end of " + file + " --") << '\n';
+    out << ansi.grey("-- end of " + file + " --") << '\n';
 }
 
 bool CommandParser::execute(const std::string& line, std::ostream& out) {
@@ -581,9 +601,7 @@ bool CommandParser::execute(const std::string& line, std::ostream& out) {
         if (!looksLikeRef(a[2], true)) { fail(badRef(a[2])); return true; }
         report(db.tamper(a[0], a[1], a[2]));
     } else if (cmd == "RUN") {
-        runScript(a[0], out, false);
-    } else if (cmd == "DEMO") {
-        runScript(argc == 1 ? a[0] : std::string(DEFAULT_STORY), out, true);
+        runScript(a[0], out);
     } else if (cmd == "HELP") {
         if (argc == 1) {
             const CommandInfo* c = findCommand(toUpper(a[0]));

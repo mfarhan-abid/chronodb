@@ -31,8 +31,8 @@ private:
         int copies = 0;                 // running "#n" counter, reset after each DONE
     };
 
-    /// RUN (pauses = false) and DEMO (pauses = true) both use the Demo runner.
-    void runScript(const std::string& file, std::ostream& out, bool pauses);
+    /// RUN file: echoes and executes each line (#SCENE / #SAY printed as narration). O(lines + their cost).
+    void runScript(const std::string& file, std::ostream& out);
 
     ChronoDB& db;
     Ansi& ansi;

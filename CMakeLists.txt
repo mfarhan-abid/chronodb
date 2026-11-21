@@ -53,7 +53,6 @@ add_library(chronodb_core STATIC
   src/ChronoDB.cpp
   src/Suggest.cpp
   src/CommandParser.cpp
-  src/Demo.cpp
 )
 target_include_directories(chronodb_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 if(CHRONODB_DEMO_TOOLS)

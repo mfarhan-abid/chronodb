@@ -58,7 +58,7 @@ DO NOT:
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
 cmake --build build
 ctest --test-dir build --output-on-failure
-./build/chronodb            (Windows: .\build\chronodb.exe)   then: DEMO   or   RUN demo/story.txt
+./build/chronodb            (Windows: .\build\chronodb.exe)   (menu)   ./build/chronodb --commands   then: RUN demo/story.txt   ./build/chronodb_gui
 cmake -S . -B build-release -G Ninja -DCMAKE_BUILD_TYPE=Release -DCHRONODB_DEMO_TOOLS=OFF && cmake --build build-release && ./build-release/chronodb_bench
 ```
 Run the full test suite before every pull request. A PR that breaks `ctest` is not merged.
