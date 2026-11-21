@@ -11,6 +11,7 @@
 #include "chronodb/DynamicArray.h"
 #include "chronodb/NodePool.h"
 #include "chronodb_gui/Sections.h"
+#include "chronodb_gui/Tour.h"
 
 namespace gui {
 
@@ -34,7 +35,8 @@ public:
     void frame(float width, float height);
 
     // ---- shared state used by the sections ----
-    ChronoDB db;                       // the user's database
+    ChronoDB userDb;                   // the user's database
+    ChronoDB* db = &userDb;            // the database every section shows (the tour swaps in its own)
     ChronoDB* demoDb = nullptr;        // the Guided Demo's own database (recreated on restart)
     std::string selectedKey;           // "" = none
     int selectedVersion = -1;          // -1 = follow the head
@@ -43,6 +45,13 @@ public:
     float viewTop = 0.0f, viewBottom = 0.0f;   // visible page area in screen coordinates (scroll reveal)
     bool narrow = false;               // window narrower than 1180 px: grids stack (§8)
     float sectionTop[SECTION_COUNT] = {0, 0, 0, 0, 0};
+
+    Tour tour;                         // "Watch the demo" guided tour
+    int windowRequest = 0;             // 1 = maximise, 2 = restore (main_gui applies it to the GLFW window)
+
+    /// Spotlight registry: sections report where their key controls are each frame (the tour rings them). O(1) / O(m).
+    void mark(const char* id, ImVec2 min, ImVec2 max);
+    bool findMark(const char* id, ImVec2& min, ImVec2& max) const;
 
     OverviewState overview;
     TimeTravelState timeTravel;
@@ -79,6 +88,11 @@ private:
     void drawToasts(float width, float height);
     void handleKeyboard();
 
+    struct Mark {
+        std::string id;
+        ImVec2 a, b;
+    };
+    DynamicArray<Mark> marks;
     DynamicArray<Toast> toasts;
     float scrollTarget = -1.0f;
     bool openSearch = false;           // Cmd/Ctrl+F asks the top bar to open the search popover

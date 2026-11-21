@@ -45,6 +45,8 @@ struct TimeTravelState {
     bool autoJumped = false;            // the default chip runs once on first draw (without selecting)
 };
 float drawTimeTravel(App& app, ImVec2 origin, float width);
+/// Runs a time jump exactly like a time chip does (the tour uses it). O(log V).
+void timeJump(App& app, const std::string& when, bool select);
 
 // ---------------------------------------------------------------- 7.4 Under the Hood
 /// Records every core TraceEvent of one sandbox insert, so the step player can replay it.
@@ -86,6 +88,8 @@ struct IntegrityState {
     bool forgeFirst = false;
 };
 float drawIntegrity(App& app, ImVec2 origin, float width);
+/// Verify whole history with the scan animation, optionally after Forge v3 (the tour uses it).
+void integrityVerify(App& app, bool forgeFirst);
 
 // ---------------------------------------------------------------- 7.6 Guided Demo
 struct DemoScene {

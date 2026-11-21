@@ -29,7 +29,7 @@ const double SCAN_STEP = 0.17;
 void startVerify(App& app) {
     IntegrityState& st = app.integrity;
     int first = -1;
-    const Status s = app.db.verify("all", first);
+    const Status s = app.db->verify("all", first);
     st.scanning = true;
     st.scanStarted = motion::now();
     st.checked = -1;
@@ -42,7 +42,7 @@ void startVerify(App& app) {
 int scanned(const App& app) {
     const IntegrityState& st = app.integrity;
     if (!st.verified) return -1;
-    const int head = app.db.versions().head();
+    const int head = app.db->versions().head();
     const int stop = st.forged >= 0 ? st.forged : head;
     if (!st.scanning) return stop;
     const int reached = static_cast<int>((motion::now() - st.scanStarted) / SCAN_STEP);
@@ -52,12 +52,13 @@ int scanned(const App& app) {
 void chainCard(App& app, ImDrawList* dl, const Rect& r) {
     const fonts::Set& f = fonts::get();
     IntegrityState& st = app.integrity;
+    app.mark("seal_chain", r.a, r.b);
     glass::panel(dl, r.a, r.b, glass::Style::Light, theme::R_CARD);
     const float x = r.a.x + 24.0f, right = r.b.x - 24.0f;
     ui::text(dl, f.semibold, 18.0f, ImVec2(x, r.a.y + 28), theme::TEXT, "Seal chain");
     ui::text(dl, f.ui, 13.0f, ImVec2(right, r.a.y + 31), theme::MUTED, "each seal includes the one before it", 1.0f);
 
-    const VersionTable& vt = app.db.versions();
+    const VersionTable& vt = app.db->versions();
     const int head = vt.head();
     const int reached = scanned(app);
     if (st.scanning && reached >= (st.forged >= 0 ? st.forged : head)) st.scanning = false;
@@ -114,7 +115,7 @@ void verifyCard(App& app, ImDrawList* dl, const Rect& r) {
     if (st.startVerify) {                                 // screenshot option (main_gui --verify / --forge-verify)
         st.startVerify = false;
 #ifdef CHRONODB_DEMO_TOOLS
-        if (st.forgeFirst) app.db.tamper("25k-0580:DS", "40", "@v3");
+        if (st.forgeFirst) app.db->tamper("25k-0580:DS", "40", "@v3");
 #endif
         startVerify(app);
         st.scanning = false;
@@ -126,12 +127,12 @@ void verifyCard(App& app, ImDrawList* dl, const Rect& r) {
     std::string title = "NOT VERIFIED YET", sub = "Check every seal and every node hash.";
     if (st.verified && st.scanning) {
         title = "CHECKING\xE2\x80\xA6";
-        sub = "v" + std::to_string(scanned(app) < 0 ? 0 : scanned(app)) + " of v" + std::to_string(app.db.versions().head());
+        sub = "v" + std::to_string(scanned(app) < 0 ? 0 : scanned(app)) + " of v" + std::to_string(app.db->versions().head());
     } else if (st.verified && st.forged >= 0) {
         title = "V" + std::to_string(st.forged) + " WAS FORGED";
         sub = "Its seal no longer matches its contents.";
     } else if (st.verified) {
-        const int n = app.db.versions().head() + 1;
+        const int n = app.db->versions().head() + 1;
         title = "ALL " + std::to_string(n) + " INTACT";
         sub = "Every seal matches its contents.";
     }
@@ -142,7 +143,7 @@ void verifyCard(App& app, ImDrawList* dl, const Rect& r) {
     }
 #ifdef CHRONODB_DEMO_TOOLS
     if (ui::pill("forge", ImVec2(x, r.b.y - 70), std::string(fonts::icon::ZAP) + "  Forge v3 \xC2\xB7 demo only", ui::Tone::OnDark, true, right - x)) {
-        const Status s = app.db.tamper("25k-0580:DS", "40", "@v3");
+        const Status s = app.db->tamper("25k-0580:DS", "40", "@v3");
         app.report(s);
         if (s.ok) {
             st.verified = false;
@@ -156,11 +157,20 @@ void verifyCard(App& app, ImDrawList* dl, const Rect& r) {
 
 }  // namespace
 
+void integrityVerify(App& app, bool forgeFirst) {
+#ifdef CHRONODB_DEMO_TOOLS
+    if (forgeFirst) app.report(app.db->tamper("25k-0580:DS", "40", "@v3"));
+#else
+    (void)forgeFirst;
+#endif
+    startVerify(app);
+}
+
 float drawIntegrity(App& app, ImVec2 origin, float width) {
     ImDrawList* dl = ImGui::GetWindowDrawList();
     const fonts::Set& f = fonts::get();
     const float head = sectionHeader(app, origin, width, "04 \xC2\xB7 INTEGRITY", "HISTORY YOU CAN TRUST");
-    const int sealed = app.db.versions().head() + 1;
+    const int sealed = app.db->versions().head() + 1;
     const std::string pill = std::string(fonts::icon::LINK) + "  " + std::to_string(sealed) + (sealed == 1 ? " version sealed" : " versions sealed");
     const float pw = ui::textWidth(f.ui, 15.0f, pill) + 44.0f;
     glass::panel(dl, ImVec2(origin.x + width - pw, origin.y + 34), ImVec2(origin.x + width, origin.y + 78), glass::Style::Solid, 22.0f, 1.0f, false);

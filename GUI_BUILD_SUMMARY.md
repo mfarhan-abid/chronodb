@@ -149,3 +149,48 @@ The GUI's own lists use our `DynamicArray`. No `std::vector`, `map` or other std
    - agree on the AI-use note
 6. **Missing guide:** `docs/09_Code_Guide.md` does not exist. The prompt only used it "if present", so it was not created.
 7. **Windows:** untested. The CMake code has the MSVC/MinGW branches, but only macOS was built and run.
+
+---
+
+## Update: "Watch the demo" tour and calmer motion (branch `gui-tour`, merged into `gui-build`)
+Changes requested by the team after GUI-08.
+- **New top-bar button "Watch the demo · 49 s"** (white pill). It replaces the "Time-travel store" pill, which only scrolled to the top, just like the grid button.
+- **Clicking it:**
+  - maximises the window
+  - swaps in a fresh, empty database, so the user's data is untouched
+  - plays a 15-step guided tour of about 49 seconds
+- **What the tour shows:**
+  - welcome
+  - add a mark
+  - load the class
+  - the version list
+  - group changes, then commit
+  - the late-night edit
+  - scrubbing back
+  - the 18:00 time jump
+  - what changed
+  - blame
+  - the path-copying animation
+  - forging v3 and verifying
+  - undo
+  - "your turn"
+- **How it looks:** each step performs the real action through the same facade calls the buttons use, scrolls to the right section, dims the page except the exact control (ringed), and explains it in a large caption.
+- **Controls:** pause/play, next, exit. The keyboard also works: Space pauses, Esc exits.
+- **When it ends:** the user's database, selected key and window size come back.
+- **Calmer motion, about 30% less:**
+  - mouse-wheel/trackpad scroll ×0.7
+  - nav smooth-scroll 12% → 8.4% per frame
+  - hover lift 2 → 1.4 px, version-card slide 4 → 2.8 px
+  - card reveal 0.7 → 1.0 s, stagger 0.08 → 0.11 s
+  - count-up 1.1 → 1.5 s
+  - tree glide 0.55 → 0.78 s
+  - scrubber knob 0.35 → 0.5 s
+
+  These deliberately differ from DESIGN_SPEC §6.
+- **Code:**
+  - New: `gui/include/chronodb_gui/Tour.h` and `gui/src/Tour.cpp`.
+  - `App::db` is now a pointer, so the tour can swap databases; the user's database is `App::userDb`.
+  - A spotlight registry (`App::mark` / `findMark`).
+  - Public helpers `timeJump()` and `integrityVerify()`, so the tour uses the same code as the cards.
+  - Screenshot option `--tour-step N`.
+- **Checks:** 0 warnings, ctest 181 passed, and a full real-time tour run traced from start to stop.

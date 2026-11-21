@@ -25,7 +25,7 @@ public:
         std::string ringKey;           // current node in the step player: white ring
         std::string imbalanceKey;      // imbalanced node: thick ring with a dark halo
         std::string selectedKey;       // selected key: small dot under the node
-        float animSeconds = 0.55f;
+        float animSeconds = 0.78f;             // 0.55 s in the spec, 30% calmer on request
         int maxDepth = 6;              // deeper nodes are not drawn (keeps big trees readable)
     };
 

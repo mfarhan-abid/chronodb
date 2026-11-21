@@ -38,7 +38,7 @@ std::string rotationName(TraceEvent::Kind k) {
 // Dry-runs an insert on the sandbox and reports which rotation (if any) it triggers. O(log n) sandbox nodes.
 TraceEvent::Kind dryRun(App& app, const std::string& key, bool& update) {
     RecordingSink rec;
-    const int head = app.db.versions().head();
+    const int head = app.db->versions().head();
     std::string ignored;
     update = pavl::get(app.rootOf(head), key, ignored);
     pavl::insert(*app.hood.sandbox, app.rootOf(head), key, "1", head + 1, &rec);
@@ -51,6 +51,7 @@ TraceEvent::Kind dryRun(App& app, const std::string& key, bool& update) {
 
 // Preset keys for the current head: one single rotation, one double rotation, one without rotation.
 struct Presets {
+    const ChronoDB* db = nullptr;     // the tour swaps databases, so the cache is per database
     int head = -2;
     std::string keys[3];
     std::string labels[3];
@@ -58,9 +59,10 @@ struct Presets {
 Presets presets;
 
 void refreshPresets(App& app) {
-    const int head = app.db.versions().head();
-    if (presets.head == head) return;
+    const int head = app.db->versions().head();
+    if (presets.head == head && presets.db == app.db) return;
     presets.head = head;
+    presets.db = app.db;
     std::string single, dbl, none;
     std::string singleLabel, dblLabel;
     for (int i = 1; i < 1000 && (single.empty() || dbl.empty() || none.empty()); i += 7) {
@@ -85,7 +87,7 @@ void refreshPresets(App& app) {
 void preview(App& app, const std::string& key, const std::string& value) {
     HoodState& st = app.hood;
     RecordingSink rec;
-    const int head = app.db.versions().head();
+    const int head = app.db->versions().head();
     const AVLNode* before = app.rootOf(head);
     const AVLNode* after = pavl::insert(*st.sandbox, before, key, value, head + 1, &rec);
     st.steps.clear();
@@ -125,9 +127,10 @@ void preview(App& app, const std::string& key, const std::string& value) {
 void treeCard(App& app, ImDrawList* dl, const Rect& r) {
     const fonts::Set& f = fonts::get();
     HoodState& st = app.hood;
+    app.mark("hood_tree", r.a, r.b);
     glass::panel(dl, r.a, r.b, glass::Style::Dark, theme::R_CARD);
     const float x = r.a.x + 24.0f, right = r.b.x - 24.0f;
-    const int v = app.view(), prev = v > 0 ? v - 1 : 0, head = app.db.versions().head();
+    const int v = app.view(), prev = v > 0 ? v - 1 : 0, head = app.db->versions().head();
 
     const AVLNode* root = app.rootOf(v);
     const AVLNode* compare = app.rootOf(prev);
@@ -221,6 +224,7 @@ void tryCard(App& app, ImDrawList* dl, const Rect& r) {
         if (st.startStep >= 0 && st.startStep < static_cast<int>(st.steps.size())) { st.step = st.startStep; st.playing = false; }
         st.startPreview.clear();
     }
+    app.mark("try", r.a, r.b);
     glass::panel(dl, r.a, r.b, glass::Style::Light, theme::R_CARD);
     const float x = r.a.x + 20.0f, right = r.b.x - 20.0f;
     ui::text(dl, f.semibold, 18.0f, ImVec2(x, r.a.y + 24), theme::TEXT, "Try an insert");
@@ -245,7 +249,7 @@ void tryCard(App& app, ImDrawList* dl, const Rect& r) {
     } else {
         const float half = (right - x - 10.0f) * 0.5f;
         if (ui::pill("apply", ImVec2(x, y + 4), "Apply for real", ui::Tone::Ink, true, half)) {
-            app.report(app.db.set(st.pendingKey, st.pendingValue));
+            app.report(app.db->set(st.pendingKey, st.pendingValue));
             app.selectedKey = st.pendingKey;
             st.steps.clear();
             st.tree.reset();
@@ -271,7 +275,7 @@ void memoryCard(App& app, ImDrawList* dl, const Rect& r) {
     const double copy[] = {0, 368674, 36962978, 3685137268.0};
     double p = path[st.memorySegment], c = copy[st.memorySegment];
     if (st.memorySegment == 0) {
-        const StatsReport s = app.db.stats();
+        const StatsReport s = app.db->stats();
         p = static_cast<double>(s.nodesAllocated);
         c = static_cast<double>(s.copyEverythingNodes);
     }

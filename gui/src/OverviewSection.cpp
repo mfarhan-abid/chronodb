@@ -131,7 +131,7 @@ void newShared(const App& app, int v, std::size_t& fresh, std::size_t& shared) {
 }
 
 bool isTagged(const App& app, int v, std::string& name) {
-    const HashTable& tags = app.db.tags();
+    const HashTable& tags = app.db->tags();
     for (std::size_t b = 0; b < tags.bucketCount(); ++b) {
         DynamicArray<std::string> names;
         tags.bucketKeys(b, names);
@@ -150,13 +150,14 @@ void card(ImDrawList* dl, const Rect& r, bool dark, float rounding = theme::R_CA
 // ---------------------------------------------------------------- left: selected key (Farhan)
 void keyCard(App& app, ImDrawList* dl, const Rect& r) {
     const fonts::Set& f = fonts::get();
+    app.mark("key_card", r.a, r.b);
     card(dl, r, true);
     const float x = r.a.x + 22.0f, right = r.b.x - 22.0f;
     float y = r.a.y + 22.0f;
     OverviewState& st = app.overview;
     const std::string& key = app.selectedKey;
     DynamicArray<ChangeEvent> events;
-    if (!key.empty()) app.db.history(key, events);
+    if (!key.empty()) app.db->history(key, events);
     const std::string lastV = events.empty() ? "v\xE2\x80\x93" : "v" + std::to_string(events.back().version);
     const char* segs[] = {"Key", "Selected", lastV.c_str()};
     ui::segmented("keyseg", ImVec2(x, y), ImVec2(right, y + 40), segs, 3, st.keySegment, true);
@@ -173,10 +174,10 @@ void keyCard(App& app, ImDrawList* dl, const Rect& r) {
     // Value (depends on the segment) and "changed in".
     std::string value;
     if (st.keySegment == 0) {
-        value = app.db.get(key, value) ? value : "(nil)";
+        value = app.db->get(key, value) ? value : "(nil)";
     } else if (st.keySegment == 1) {
         bool found = false;
-        app.db.getAt(key, "v" + std::to_string(app.view()), value, found);
+        app.db->getAt(key, "v" + std::to_string(app.view()), value, found);
         if (!found) value = "(nil)";
     } else if (!events.empty()) {
         const ChangeEvent& last = events.back();
@@ -197,7 +198,7 @@ void keyCard(App& app, ImDrawList* dl, const Rect& r) {
     y += 58.0f;
 
     // Tree depth bar.
-    const AVLNode* head = app.rootOf(app.db.versions().head());
+    const AVLNode* head = app.rootOf(app.db->versions().head());
     const int depth = depthOf(head, key), height = pavl::height(head);
     ui::text(dl, f.ui, 14.0f, ImVec2(x, y), theme::ON_DARK_MUTED, "Tree depth");
     ui::progress(dl, ImVec2(x + 112, y + 6), ImVec2(right - 46, y + 11),
@@ -208,7 +209,7 @@ void keyCard(App& app, ImDrawList* dl, const Rect& r) {
     // Last changed by.
     ChangeEvent ev{0, "", false, ""};
     VersionInfo info{nullptr, "", "", 0, 0, 0, -1, 0, 0};
-    const bool hasBlame = app.db.blame(key, ev, info).ok;
+    const bool hasBlame = app.db->blame(key, ev, info).ok;
     ui::avatar(dl, ImVec2(x + 19, y + 19), 38, hasBlame ? initials(info.author) : "?", true);
     ui::spacedText(dl, f.small, 11.0f, ImVec2(x + 48, y + 3), theme::ON_DARK_MUTED, "LAST CHANGED BY", 1.0f);
     ui::text(dl, f.ui, 14.0f, ImVec2(x + 48, y + 18), theme::ON_DARK,
@@ -217,12 +218,12 @@ void keyCard(App& app, ImDrawList* dl, const Rect& r) {
     y += 56.0f;
 
     // Tiles: hash bucket and number of versions that changed this key.
-    const int bucket = bucketOf(app.db.table(), key);
+    const int bucket = bucketOf(app.db->table(), key);
     const float tileW = (right - x - 12.0f) * 0.5f;
     const float tileH = r.b.y - 72.0f - y > 120.0f ? 120.0f : r.b.y - 72.0f - y;
     if (tileH > 70.0f) {
-        const std::size_t longest = app.db.table().longestChain();
-        const float bucketFill = longest == 0 || bucket < 0 ? 0.3f : 0.3f + 0.4f * app.db.table().chainLength(static_cast<std::size_t>(bucket)) / longest;
+        const std::size_t longest = app.db->table().longestChain();
+        const float bucketFill = longest == 0 || bucket < 0 ? 0.3f : 0.3f + 0.4f * app.db->table().chainLength(static_cast<std::size_t>(bucket)) / longest;
         ui::tile(dl, ImVec2(x, y), ImVec2(x + tileW, y + tileH), "Bucket", bucket < 0 ? "\xE2\x80\x94" : "#" + std::to_string(bucket), bucketFill);
         ui::tile(dl, ImVec2(x + tileW + 12, y), ImVec2(right, y + tileH), "Versions", std::to_string(events.size()),
                  0.3f + 0.05f * static_cast<float>(events.size() > 8 ? 8 : events.size()));
@@ -244,12 +245,15 @@ void keyCard(App& app, ImDrawList* dl, const Rect& r) {
 void toolbar(App& app, ImDrawList* dl, const Rect& r) {
     const fonts::Set& f = fonts::get();
     OverviewState& st = app.overview;
+    app.mark("toolbar", r.a, r.b);
     float x = r.a.x;
     const float cy = r.a.y + 23.0f;
     const std::string add = std::string(fonts::icon::PLUS) + "  Add key";
+    app.mark("add_key", ImVec2(x, r.a.y + 1), ImVec2(x + ui::pillWidth(add), r.a.y + 45));
     if (ui::pill("tb_add", ImVec2(x, r.a.y + 1), add, ui::Tone::Ink)) ui::openPopover("add_pop");
     const ImVec2 addAnchor(x, r.a.y + 52);
     x += ui::pillWidth(add) + 10.0f;
+    app.mark("sample", ImVec2(x, cy - 23), ImVec2(x + 46, cy + 23));
     if (ui::roundButton("tb_sample", ImVec2(x + 23, cy), 46, fonts::icon::LAYERS, ui::Tone::Ink)) app.loadSampleClass();
     if (ImGui::IsItemHovered()) ImGui::SetTooltip("Load sample class");
     x += 56.0f;
@@ -259,7 +263,7 @@ void toolbar(App& app, ImDrawList* dl, const Rect& r) {
     const ImVec2 editAnchor(x, r.a.y + 52);
     if (ui::roundButton("tb_edit", ImVec2(x + 23, cy), 46, fonts::icon::PENCIL, ui::Tone::Ink, app.selectedKey.empty())) {
         std::string value;
-        if (!app.db.get(app.selectedKey, value)) value = "";
+        if (!app.db->get(app.selectedKey, value)) value = "";
         std::snprintf(st.editBuffer, sizeof st.editBuffer, "%s", value.c_str());
         ui::openPopover("edit_pop");
     }
@@ -267,7 +271,7 @@ void toolbar(App& app, ImDrawList* dl, const Rect& r) {
     x += 56.0f;
     if (ui::roundButton("tb_group", ImVec2(x + 23, cy), 46, fonts::icon::LINK, app.txnOpen ? ui::Tone::Light : ui::Tone::Ink)) {
         if (!app.txnOpen) {
-            const Status s = app.db.begin();
+            const Status s = app.db->begin();
             app.txnOpen = s.ok;
             app.report(s, "Group changes: edits are staged until Commit");
         }
@@ -275,17 +279,17 @@ void toolbar(App& app, ImDrawList* dl, const Rect& r) {
     if (ImGui::IsItemHovered()) ImGui::SetTooltip("Group changes (one transaction)");
     x += 60.0f;
     if (app.txnOpen) {
-        const std::string staged = std::to_string(app.db.stagedCount()) + " staged";
+        const std::string staged = std::to_string(app.db->stagedCount()) + " staged";
         dl->AddRectFilled(ImVec2(x, r.a.y + 6), ImVec2(x + ui::textWidth(f.ui, 13.0f, staged) + 24, r.a.y + 40), theme::rgba(255, 255, 255, 0.7f), 17.0f);
         ui::text(dl, f.ui, 13.0f, ImVec2(x + 12, r.a.y + 15), theme::TEXT, staged);
         x += ui::textWidth(f.ui, 13.0f, staged) + 32.0f;
         if (ui::pill("tb_commit", ImVec2(x, r.a.y + 6), "Commit", ui::Tone::Ink, false)) {
-            app.report(app.db.commit(""));
+            app.report(app.db->commit(""));
             app.txnOpen = false;
         }
         x += ui::pillWidth("Commit", false) + 8.0f;
         if (ui::pill("tb_cancel", ImVec2(x, r.a.y + 6), "Cancel", ui::Tone::Ghost, false)) {
-            app.report(app.db.abort());
+            app.report(app.db->abort());
             app.txnOpen = false;
         }
     }
@@ -316,7 +320,7 @@ void toolbar(App& app, ImDrawList* dl, const Rect& r) {
             if (st.rollBuffer[0] == '\0') {
                 app.toast("type a roll number first", false);
             } else {
-                app.report(app.db.set(key, std::to_string(st.mark)));
+                app.report(app.db->set(key, std::to_string(st.mark)));
                 app.selectedKey = key;
                 ImGui::CloseCurrentPopup();
             }
@@ -332,11 +336,11 @@ void toolbar(App& app, ImDrawList* dl, const Rect& r) {
         ImGui::SetNextItemWidth(264);
         ImGui::InputText("##edit", st.editBuffer, sizeof st.editBuffer);
         if (ui::pill("edit_save", ImVec2(p.x, p.y + 96), "Save", ui::Tone::Ink, true, 127)) {
-            app.report(app.db.set(app.selectedKey, st.editBuffer));
+            app.report(app.db->set(app.selectedKey, st.editBuffer));
             ImGui::CloseCurrentPopup();
         }
         if (ui::pill("edit_del", ImVec2(p.x + 137, p.y + 96), std::string(fonts::icon::TRASH) + "  Delete", ui::Tone::Ghost, true, 127)) {
-            app.report(app.db.del(app.selectedKey));
+            app.report(app.db->del(app.selectedKey));
             ImGui::CloseCurrentPopup();
         }
         ui::endPopover();
@@ -346,6 +350,7 @@ void toolbar(App& app, ImDrawList* dl, const Rect& r) {
 // ---------------------------------------------------------------- hero stage (Hamza)
 void heroStage(App& app, ImDrawList* dl, const Rect& r) {
     const fonts::Set& f = fonts::get();
+    app.mark("hero", r.a, r.b);
     card(dl, r, false);
     dl->AddRectFilled(r.a, r.b, theme::rgba(255, 255, 255, 0.18f), theme::R_CARD);
     const float cx = (r.a.x + r.b.x) * 0.5f;
@@ -376,10 +381,11 @@ void heroStage(App& app, ImDrawList* dl, const Rect& r) {
                                app.rootOf(v), o);
 
     // Version scrubber: drag to select the version for the whole page.
-    const int head = app.db.versions().head();
+    const int head = app.db->versions().head();
     const float tx0 = r.a.x + 70.0f, tx1 = r.b.x - 82.0f, ty = r.b.y - 34.0f;
     ui::text(dl, f.ui, 14.0f, ImVec2(r.a.x + 36.0f, ty - 9.0f), theme::MUTED, "v0");
     ui::text(dl, f.ui, 14.0f, ImVec2(r.b.x - 36.0f, ty - 9.0f), theme::MUTED, "head", 1.0f);
+    app.mark("scrubber", ImVec2(r.a.x + 20, ty - 30), ImVec2(r.b.x - 20, ty + 22));
     bool hovered = false;
     ui::hit("scrub", ImVec2(tx0 - 10, ty - 16), ImVec2(tx1 + 10, ty + 16), &hovered);
     if (ImGui::IsItemActive() && head > 0) {
@@ -390,7 +396,7 @@ void heroStage(App& app, ImDrawList* dl, const Rect& r) {
     }
     if (hovered) ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
     const float frac = head == 0 ? 1.0f : static_cast<float>(v) / static_cast<float>(head);
-    const float knobX = tx0 + (tx1 - tx0) * motion::tween(ImGui::GetID("knob"), frac, 0.35f);
+    const float knobX = tx0 + (tx1 - tx0) * motion::tween(ImGui::GetID("knob"), frac, 0.5f);
     dl->AddRectFilled(ImVec2(tx0, ty - 3), ImVec2(tx1, ty + 3), theme::rgba(18, 18, 20, 0.12f), 3.0f);
     dl->AddRectFilled(ImVec2(tx0, ty - 3), ImVec2(knobX, ty + 3), theme::INK, 3.0f);
     const int step = head <= 40 ? 1 : (head + 39) / 40;
@@ -410,6 +416,7 @@ void heroStage(App& app, ImDrawList* dl, const Rect& r) {
 void versionList(App& app, ImDrawList* dl, const Rect& r) {
     const fonts::Set& f = fonts::get();
     OverviewState& st = app.overview;
+    app.mark("version_list", r.a, r.b);
     card(dl, r, true);
     const float x = r.a.x + 16.0f, right = r.b.x - 16.0f;
     ui::text(dl, f.title, 27.0f, ImVec2(r.a.x + 24.0f, r.a.y + 24.0f), theme::ON_DARK, "VERSION LIST");
@@ -418,7 +425,7 @@ void versionList(App& app, ImDrawList* dl, const Rect& r) {
         const char* names[] = {"showing all versions", "showing versions by " , "showing tagged versions"};
         app.toast(st.versionFilter == 1 ? std::string(names[1]) + app.author : names[st.versionFilter]);
     }
-    const VersionTable& vt = app.db.versions();
+    const VersionTable& vt = app.db->versions();
     const int head = vt.head();
     float y = r.a.y + 76.0f;
     const float cardH = 122.0f;
@@ -435,7 +442,7 @@ void versionList(App& app, ImDrawList* dl, const Rect& r) {
         const ImVec2 a(x, y), b(right, y + cardH);
         bool hovered = false;
         if (ui::hit("vcard", a, ImVec2(b.x - 110, b.y), &hovered)) app.selectedVersion = v == head ? -1 : v;
-        const float slide = hovered ? -4.0f : 0.0f;
+        const float slide = hovered ? -2.8f : 0.0f;   // 4 px in the spec, 30% calmer
         const ImVec2 sa(a.x + slide, a.y), sb(b.x + slide, b.y);
         glass::panel(dl, sa, sb, app.view() == v ? glass::Style::Solid : glass::Style::Strong, theme::R_VERSION, 1.0f, false);
         if (app.view() == v) dl->AddRect(sa, sb, theme::INK, theme::R_VERSION, 0, 2.0f);
@@ -456,7 +463,7 @@ void versionList(App& app, ImDrawList* dl, const Rect& r) {
         ui::progress(dl, ImVec2(sa.x + 70, sa.y + 86), ImVec2(sb.x - 104, sa.y + 92),
                      motion::tween(ImGui::GetID("bar"), static_cast<float>(vi.newNodes) / static_cast<float>(maxNew), 1.0f), false);
         if (ui::pill("restore", ImVec2(sb.x - 92, sa.y + 72), "Restore", ui::Tone::Ink, false, 78)) {
-            app.report(app.db.rollback("v" + std::to_string(v)));
+            app.report(app.db->rollback("v" + std::to_string(v)));
             app.selectedVersion = -1;
         }
         ImGui::PopID();
@@ -486,7 +493,7 @@ void versionList(App& app, ImDrawList* dl, const Rect& r) {
             ui::text(cd, f.ui, 13.0f, ImVec2(p.x + 56, p.y + 12), theme::ON_DARK_MUTED,
                      ui::ellipsize(f.ui, 13.0f, vi.author + " \xC2\xB7 " + vi.message + " \xC2\xB7 " + hhmm(vi.time), 230));
             if (v > 0 && ui::pill("r", ImVec2(p.x + 300, p.y + 5), "Restore", ui::Tone::OnDark, false, 80)) {
-                app.report(app.db.rollback("v" + std::to_string(v)));
+                app.report(app.db->rollback("v" + std::to_string(v)));
                 app.selectedVersion = -1;
             }
             ImGui::PopID();
@@ -521,7 +528,7 @@ void bottomRow(App& app, ImDrawList* dl, const Rect& tree, const Rect& memory, c
     if (ui::hit("to_hood", tree.a, tree.b)) app.scrollTo(HOOD);
 
     // Memory saved.
-    const StatsReport s = app.db.stats();
+    const StatsReport s = app.db->stats();
     card(dl, memory, false, theme::R_CARD - 4);
     const float ratio = s.nodesAllocated == 0 ? 0.0f : static_cast<float>(s.copyEverythingNodes) / static_cast<float>(s.nodesAllocated);
     char buf[32];
@@ -538,16 +545,16 @@ void bottomRow(App& app, ImDrawList* dl, const Rect& tree, const Rect& memory, c
     ui::text(dl, f.semibold, 16.0f, ImVec2(undo.a.x + 20, undo.a.y + 36), theme::TEXT, "Undo");
     ui::text(dl, f.ui, 13.0f, ImVec2(undo.a.x + 20, undo.a.y + 60), theme::MUTED, "O(1), 0 nodes");
     const float ucy = (undo.a.y + undo.b.y) * 0.5f;
-    if (ui::roundButton("bu_undo", ImVec2(undo.b.x - 88, ucy), 36, fonts::icon::UNDO, app.db.canUndo() ? ui::Tone::Ink : ui::Tone::Light)) {
-        app.report(app.txnOpen ? Status{false, "finish the transaction first"} : app.db.undo());
+    if (ui::roundButton("bu_undo", ImVec2(undo.b.x - 88, ucy), 36, fonts::icon::UNDO, app.db->canUndo() ? ui::Tone::Ink : ui::Tone::Light)) {
+        app.report(app.txnOpen ? Status{false, "finish the transaction first"} : app.db->undo());
     }
-    if (ui::roundButton("bu_redo", ImVec2(undo.b.x - 40, ucy), 36, fonts::icon::REDO, app.db.canRedo() ? ui::Tone::Ink : ui::Tone::Light)) {
-        app.report(app.txnOpen ? Status{false, "finish the transaction first"} : app.db.redo());
+    if (ui::roundButton("bu_redo", ImVec2(undo.b.x - 40, ucy), 36, fonts::icon::REDO, app.db->canRedo() ? ui::Tone::Ink : ui::Tone::Light)) {
+        app.report(app.txnOpen ? Status{false, "finish the transaction first"} : app.db->redo());
     }
 
     // Hash table bars: one bar per bucket (grouped when there are many), height = chain length.
     card(dl, hash, false, theme::R_CARD - 4);
-    const HashTable& t = app.db.table();
+    const HashTable& t = app.db->table();
     ui::text(dl, f.semibold, 16.0f, ImVec2(hash.a.x + 20, hash.a.y + 24), theme::TEXT, "Hash table");
     ui::text(dl, f.ui, 13.0f, ImVec2(hash.b.x - 20, hash.a.y + 26), theme::MUTED, std::to_string(t.bucketCount()) + " buckets", 1.0f);
     const std::size_t buckets = t.bucketCount();
@@ -580,7 +587,7 @@ void bottomRow(App& app, ImDrawList* dl, const Rect& tree, const Rect& memory, c
     dl->AddCircleFilled(ImVec2(icx, integ.a.y + 88), 38.0f, theme::rgba(255, 255, 255, 0.10f), 48);
     ui::text(dl, f.iconL, 34.0f, ImVec2(icx, integ.a.y + 70), theme::ON_DARK, fonts::icon::SHIELD_CHECK, 0.5f);
     ui::text(dl, f.titleL, 32.0f, ImVec2(icx, integ.a.y + 136), theme::ON_DARK, "INTEGRITY", 0.5f);
-    const int sealed = app.db.versions().head() + 1;   // v0..head, same count as the Integrity section
+    const int sealed = app.db->versions().head() + 1;   // v0..head, same count as the Integrity section
     ui::text(dl, f.ui, 14.0f, ImVec2(icx, integ.a.y + 188), theme::ON_DARK_MUTED,
              std::to_string(sealed) + (sealed == 1 ? " version sealed" : " versions sealed"), 0.5f);
     if (ui::hit("to_integrity", integ.a, integ.b)) app.scrollTo(INTEGRITY);

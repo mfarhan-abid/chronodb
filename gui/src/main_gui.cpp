@@ -13,6 +13,7 @@
 //   --hood-step N           ...and show step N of it
 //   --verify / --forge-verify  with --screenshot: run Verify (after forging v3) in the Integrity section
 //   --scene N               with --screenshot: open Guided Demo scene N (1-8)
+//   --tour-step N           with --screenshot: show step N (1-15) of the Watch-the-demo tour
 
 #include <cstdio>
 #include <cstdlib>
@@ -38,6 +39,11 @@
 #include "chronodb_gui/Theme.h"
 
 namespace {
+
+// Mouse wheel / trackpad: 30% less sensitive than ImGui's default (requested by the team), then forwarded to ImGui.
+void scrollCallback(GLFWwindow* window, double dx, double dy) {
+    ImGui_ImplGlfw_ScrollCallback(window, dx * 0.7, dy * 0.7);
+}
 
 void glfwError(int code, const char* description) {
     std::fprintf(stderr, "GLFW error %d: %s\n", code, description);
@@ -89,6 +95,7 @@ int main(int argc, char** argv) {
     int hoodStep = -1;
     int verify = 0;
     int scene = -1;
+    int tourStep = -1;
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
         if (a == "--empty") empty = true;
@@ -99,6 +106,7 @@ int main(int argc, char** argv) {
         else if (a == "--hood-preview" && i + 1 < argc) hoodKey = argv[++i];
         else if (a == "--hood-step" && i + 1 < argc) hoodStep = std::atoi(argv[++i]);
         else if (a == "--scene" && i + 1 < argc) scene = std::atoi(argv[++i]) - 1;
+        else if (a == "--tour-step" && i + 1 < argc) tourStep = std::atoi(argv[++i]) - 1;
         else if (a == "--verify") verify = 1;
         else if (a == "--forge-verify") verify = 2;
         else if (a == "--size" && i + 1 < argc) std::sscanf(argv[++i], "%dx%d", &width, &height);
@@ -124,6 +132,7 @@ int main(int argc, char** argv) {
     ImGuiIO& io = ImGui::GetIO();
     io.IniFilename = nullptr;
     ImGui_ImplGlfw_InitForOpenGL(window, true);
+    glfwSetScrollCallback(window, scrollCallback);   // replaces the backend's scroll callback with the scaled one
     ImGui_ImplOpenGL3_Init("#version 150");
 
     // Retina: rasterise fonts at the framebuffer scale, draw them at logical size.
@@ -149,6 +158,10 @@ int main(int argc, char** argv) {
         }
         int frame = 0;
         while (!glfwWindowShouldClose(window)) {
+            if (frame == 2 && tourStep >= 0) app.tour.startAt(app, tourStep);
+            if (app.windowRequest == 1 && shotPath.empty()) glfwMaximizeWindow(window);
+            if (app.windowRequest == 2 && shotPath.empty()) glfwRestoreWindow(window);
+            app.windowRequest = 0;
             glfwPollEvents();
             ImGui_ImplOpenGL3_NewFrame();
             ImGui_ImplGlfw_NewFrame();
@@ -160,7 +173,8 @@ int main(int argc, char** argv) {
             glClearColor(0xD0 / 255.0f, 0xD0 / 255.0f, 0xD3 / 255.0f, 1.0f);
             glClear(GL_COLOR_BUFFER_BIT);
             ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
-            if (!shotPath.empty() && ++frame >= frames) {
+            ++frame;
+            if (!shotPath.empty() && frame >= frames) {
                 const bool saved = saveBmp(shotPath, fbw, fbh);
                 std::printf("%s %s (%dx%d)\n", saved ? "saved" : "could not save", shotPath.c_str(), fbw, fbh);
                 break;

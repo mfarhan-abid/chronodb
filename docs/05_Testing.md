@@ -82,6 +82,7 @@ Run `./build/chronodb_gui` from the project folder and tick each line.
 | G-11 | Guided Demo: all 8 scenes run, the story list jumps, Exit demo returns to the overview | Pass for scene 3 (screenshot 05) and the story parse (8 scenes, presenters); other scenes need a click-through |
 | G-12 | Cards slide and fade in while scrolling; hover lifts buttons | Implemented (reveal 0.7 s ease-out, 0.08 s stagger; 2 px hover lift); screenshots use instant mode |
 | G-13 | Keyboard: Cmd+Z, Cmd+Shift+Z, Cmd+F, keys 1–5 | Implemented (ignored while typing in a text field); needs a keyboard check by hand |
+| G-15 | Watch the demo: the tour plays all 15 steps (about 49 s), spotlights each control, then the user's data, selection and window size come back | Pass: full real-time run traced (stops at 48.7 s), screenshots of steps 2, 5, 7, 9, 13 |
 | G-14 | Below 1180 px wide the grids stack | Pass: at 1100 px the hero grid and section grids stack (normal min window is 1280, so only via --size) |
 
 Run on 2026-11-21 (Apple M5, macOS) against branch `gui-build`. “Click-through needed” = the code path exists and was reviewed, but only a person clicking can tick it; please do that before the demo.

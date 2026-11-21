@@ -56,11 +56,11 @@ App::App(bool startEmpty) {
         while (std::getline(in, line)) {
             if (!line.empty() && line[line.size() - 1] == '\r') line.erase(line.size() - 1);
             if (line.empty() || line[0] == '#') continue;
-            if (changesData(line)) runLine(db, line);
+            if (changesData(line)) runLine(*db, line);
         }
         selectedKey = "25k-0799:DS";
     }
-    db.setAuthor(author);
+    db->setAuthor(author);
     fixSelection();
 }
 
@@ -70,12 +70,12 @@ App::~App() {
 }
 
 int App::view() const {
-    const int head = db.versions().head();
+    const int head = db->versions().head();
     return selectedVersion >= 0 && selectedVersion <= head ? selectedVersion : head;
 }
 
 const AVLNode* App::rootOf(int v) const {
-    return db.versions().exists(v) ? db.versions().rootOf(v) : nullptr;
+    return db->versions().exists(v) ? db->versions().rootOf(v) : nullptr;
 }
 
 std::string App::projectFile(const char* relative) {
@@ -90,6 +90,21 @@ void App::runLine(ChronoDB& target, const std::string& line) {
     CommandParser parser(target, ansi);
     std::ostringstream ignored;
     parser.execute(line, ignored);
+}
+
+void App::mark(const char* id, ImVec2 min, ImVec2 max) {
+    marks.push_back(Mark{id, min, max});
+}
+
+bool App::findMark(const char* id, ImVec2& min, ImVec2& max) const {
+    for (std::size_t i = marks.size(); i > 0; --i) {
+        if (marks[i - 1].id == id) {
+            min = marks[i - 1].a;
+            max = marks[i - 1].b;
+            return true;
+        }
+    }
+    return false;
 }
 
 void App::toast(const std::string& text, bool ok) {
@@ -109,9 +124,9 @@ void App::report(const Status& st, const std::string& okText) {
 
 void App::fixSelection() {
     std::string ignored;
-    if (!selectedKey.empty() && db.get(selectedKey, ignored)) return;
+    if (!selectedKey.empty() && db->get(selectedKey, ignored)) return;
     DynamicArray<KeyValue> all;
-    db.keys("", all);
+    db->keys("", all);
     if (!all.empty() && selectedKey.empty()) selectedKey = all[0].key;
 }
 
@@ -126,7 +141,7 @@ void App::loadSampleClass() {
                                 "25k-0455:DS", "25k-0733:DS", "25k-0901:DS", "99k-0000:DS"};
     const char* const marks[] = {"78", "91", "66", "84", "59", "72", "88", "50"};
     int added = 0;
-    for (int i = 0; i < 8; ++i) if (db.set(keys[i], marks[i]).ok) ++added;
+    for (int i = 0; i < 8; ++i) if (db->set(keys[i], marks[i]).ok) ++added;
     toast(std::to_string(added) + (added == 1 ? " mark" : " marks") + (txnOpen ? " staged" : " added: one version each"), true);
     if (selectedKey.empty()) selectedKey = keys[2];
 }
@@ -139,7 +154,7 @@ void App::addRandom(int count) {
         state ^= state << 13; state ^= state >> 17; state ^= state << 5;
         char key[32];
         std::snprintf(key, sizeof key, "%02uk-%04u:%s", 20 + state % 6, (state >> 8) % 10000, (state >> 3) % 2 ? "DS" : "OOP");
-        if (db.set(key, std::to_string(35 + (state >> 4) % 66)).ok) ++done;
+        if (db->set(key, std::to_string(35 + (state >> 4) % 66)).ok) ++done;
     }
     toast(std::to_string(done) + " random marks " + (txnOpen ? "staged" : "added"), true);
 }
@@ -149,15 +164,17 @@ void App::addRandom(int count) {
 void App::frame(float width, float height) {
     motion::beginFrame(ImGui::GetTime());
     narrow = width < theme::STACK_BELOW;
+    marks.clear();
     glass::background(ImGui::GetBackgroundDrawList(), ImVec2(0, 0), ImVec2(width, height), ImGui::GetTime());
-    handleKeyboard();
+    if (tour.active()) tour.update(*this);
+    else handleKeyboard();
 
     ImGui::SetNextWindowPos(ImVec2(0, 0));
     ImGui::SetNextWindowSize(ImVec2(width, height));
     ImGui::Begin("##page", nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
                                         ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoBackground |
                                         ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoSavedSettings);
-    // Smooth scroll toward the target (12% of the distance per frame); the mouse wheel cancels it.
+    // Smooth scroll toward the target (8.4% of the distance per frame); the mouse wheel cancels it.
     if (forceScrollY >= 0.0f) {
         ImGui::SetScrollY(forceScrollY);
     } else if (forceScrollSection >= 0 && sectionTop[SECTION_COUNT - 1] > 0.0f) {
@@ -167,7 +184,7 @@ void App::frame(float width, float height) {
         if (ImGui::GetIO().MouseWheel != 0.0f) scrollTarget = -1.0f;
         else {
             const float target = scrollTarget > ImGui::GetScrollMaxY() ? ImGui::GetScrollMaxY() : scrollTarget;
-            const float next = cur + (target - cur) * 0.12f;
+            const float next = cur + (target - cur) * 0.084f;   // 12% in the spec, 30% calmer on request
             ImGui::SetScrollY(next);
             if (next - target < 1.0f && target - next < 1.0f) scrollTarget = -1.0f;
         }
@@ -197,6 +214,7 @@ void App::frame(float width, float height) {
     ImGui::End();
 
     drawTopBar(width);
+    if (tour.active()) tour.draw(*this, width, height);
     drawToasts(width, height);
 }
 
@@ -208,7 +226,7 @@ void App::handleKeyboard() {
     const bool cmd = io.KeyCtrl || io.KeySuper;
     if (cmd && ImGui::IsKeyPressed(ImGuiKey_Z, false)) {
         if (txnOpen) report(Status{false, "finish the transaction first"});
-        else report(io.KeyShift ? db.redo() : db.undo());
+        else report(io.KeyShift ? db->redo() : db->undo());
     }
     if (cmd && ImGui::IsKeyPressed(ImGuiKey_F, false)) openSearch = true;
     if (!cmd) {
@@ -245,9 +263,13 @@ void App::drawTopBar(float width) {
     // Navigation.
     if (ui::roundButton("nav_grid", ImVec2(x + 23, cy), 46, fonts::icon::LAYOUT_GRID, ui::Tone::Ink)) scrollTo(OVERVIEW);
     x += 54.0f;
-    if (!narrow) {
-        const std::string label = std::string(fonts::icon::NETWORK) + "  Time-travel store";
-        if (ui::pill("nav_store", ImVec2(x, cy - 22), label, ui::Tone::Ink)) scrollTo(OVERVIEW);
+    {
+        // The clearest entry point: a labelled pill that starts the big-screen guided tour.
+        char secs[16];
+        std::snprintf(secs, sizeof secs, "%d s", static_cast<int>(Tour::totalSeconds() + 0.5f));
+        const std::string label = std::string(fonts::icon::PLAY) + "  Watch the demo \xC2\xB7 " + secs;
+        if (ui::pill("watch_demo", ImVec2(x, cy - 22), label, ui::Tone::Light) && !tour.active()) tour.start(*this);
+        mark("demo_btn", ImVec2(x, cy - 22), ImVec2(x + ui::pillWidth(label), cy + 22));
         x += ui::pillWidth(label) + 10.0f;
     }
     const char* icons[] = {fonts::icon::CLOCK, fonts::icon::NETWORK, fonts::icon::SHIELD_CHECK, fonts::icon::PLAY};
@@ -266,13 +288,14 @@ void App::drawTopBar(float width) {
     if (ui::hit("author", ImVec2(rx - 23, cy - 23), ImVec2(rx + 23, cy + 23), &avatarHover)) ui::openPopover("author_pop");
     ui::avatar(dl, ImVec2(avatarC.x, avatarC.y - (avatarHover ? 2.0f : 0.0f)), 46, initialsOf(author), false);
     rx -= 54.0f;
-    const bool canRedo = db.canRedo() && !txnOpen, canUndo = db.canUndo() && !txnOpen;
+    const bool canRedo = db->canRedo() && !txnOpen, canUndo = db->canUndo() && !txnOpen;
     if (ui::roundButton("redo", ImVec2(rx, cy), 46, fonts::icon::REDO, canRedo ? ui::Tone::Ink : ui::Tone::Light)) {
-        report(db.redo());
+        report(db->redo());
     }
     rx -= 54.0f;
+    mark("undo", ImVec2(rx - 23, cy - 23), ImVec2(rx + 23, cy + 23));
     if (ui::roundButton("undo", ImVec2(rx, cy), 46, fonts::icon::UNDO, canUndo ? ui::Tone::Ink : ui::Tone::Light)) {
-        report(txnOpen ? Status{false, "finish the transaction first"} : db.undo());
+        report(txnOpen ? Status{false, "finish the transaction first"} : db->undo());
     }
     rx -= 54.0f;
     if (ui::roundButton("search", ImVec2(rx, cy), 46, fonts::icon::SEARCH, ui::Tone::Ink) || openSearch) {
@@ -282,7 +305,7 @@ void App::drawTopBar(float width) {
     const float statsRight = rx - 23.0f - 22.0f;
 
     // Live stats with count-up, laid out between the navigation and the buttons.
-    const StatsReport s = db.stats();
+    const StatsReport s = db->stats();
     char memory[32];
     const float ratio = s.nodesAllocated == 0 ? 0.0f : static_cast<float>(s.copyEverythingNodes) / static_cast<float>(s.nodesAllocated);
     struct Stat { const char* l1; const char* l2; float value; bool ratio; };
@@ -317,11 +340,11 @@ void App::drawTopBar(float width) {
         if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
         ImGui::InputTextWithHint("##q", "type a prefix, e.g. 25k-07", searchBuffer, sizeof searchBuffer);
         DynamicArray<KeyValue> found;
-        db.keys(searchBuffer, found);
+        db->keys(searchBuffer, found);
         ImGui::Dummy(ImVec2(0, 4));
         if (found.empty() && searchBuffer[0] != '\0') {
             DynamicArray<KeyValue> all;
-            db.keys("", all);
+            db->keys("", all);
             std::size_t best = 1000;
             std::string guess;
             for (std::size_t i = 0; i < all.size(); ++i) {
@@ -369,7 +392,7 @@ void App::drawTopBar(float width) {
             const ImVec2 p = ImGui::GetCursorScreenPos();
             if (ui::chip("name", p, names[i], author == names[i])) {
                 author = names[i];
-                db.setAuthor(author);
+                db->setAuthor(author);
                 toast("author = " + author);
             }
             ImGui::SetCursorScreenPos(ImVec2(p.x, p.y + 38));
@@ -381,7 +404,7 @@ void App::drawTopBar(float width) {
         const ImVec2 p = ImGui::GetCursorScreenPos();
         if (ui::pill("set_author", ImVec2(p.x, p.y), "Set", ui::Tone::Ink, false) && authorBuffer[0] != '\0') {
             author = authorBuffer;
-            db.setAuthor(author);
+            db->setAuthor(author);
             toast("author = " + author);
             authorBuffer[0] = '\0';
         }
@@ -397,7 +420,7 @@ void App::drawToasts(float width, float height) {
     DynamicArray<Toast> alive;
     for (std::size_t i = 0; i < toasts.size(); ++i) if (now - toasts[i].born < 3.0) alive.push_back(toasts[i]);
     toasts = alive;
-    float y = height - 28.0f;
+    float y = tour.active() ? height - 28.0f - 168.0f - 18.0f : height - 28.0f;   // above the tour caption
     for (std::size_t i = toasts.size(); i > 0; --i) {
         const Toast& t = toasts[i - 1];
         const float age = static_cast<float>(now - t.born);

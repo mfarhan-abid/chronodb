@@ -60,10 +60,10 @@ float easeInOut(float t) {
 
 void beginReveal(ImDrawList* dl, ImGuiID id, ImVec2 min, ImVec2 max, float viewTop, float viewBottom, int order) {
     Entry& e = entry(id ^ 0x5EED5EEDu, 0.0f, nullptr);
-    if (e.start < 0.0 && max.y > viewTop && min.y < viewBottom) e.start = frameTime + 0.08 * order;
+    if (e.start < 0.0 && max.y > viewTop && min.y < viewBottom) e.start = frameTime + 0.11 * order;
     float p = 0.0f;
     if (instantMode) p = 1.0f;                                        // screenshots: no animation
-    else if (e.start >= 0.0) p = clamp01(static_cast<float>((frameTime - e.start) / 0.7));
+    else if (e.start >= 0.0) p = clamp01(static_cast<float>((frameTime - e.start) / 1.0));   // 0.7 s in the spec, 30% calmer
     const float k = easeOut(p);
     RevealFrame& f = revealStack[revealDepth < 8 ? revealDepth : 7];
     f.vtxStart = dl->VtxBuffer.Size;
@@ -94,9 +94,9 @@ float countUp(ImGuiID id, float target) {
     bool created = false;
     Entry& e = entry(id, 0.0f, &created);
     if (created) { e.from = 0.0f; e.to = target; e.start = frameTime; }
-    const float current = e.from + (e.to - e.from) * easeOut(static_cast<float>((frameTime - e.start) / 1.1));
+    const float current = e.from + (e.to - e.from) * easeOut(static_cast<float>((frameTime - e.start) / 1.5));
     if (target != e.to) { e.from = current; e.to = target; e.start = frameTime; }
-    return e.from + (e.to - e.from) * easeOut(static_cast<float>((frameTime - e.start) / 1.1));
+    return e.from + (e.to - e.from) * easeOut(static_cast<float>((frameTime - e.start) / 1.5));
 }
 
 float tween(ImGuiID id, float target, float seconds) {

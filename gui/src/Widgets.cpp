@@ -85,7 +85,7 @@ bool pill(const char* id, ImVec2 pos, const std::string& label, Tone tone, bool 
     bool hovered = false;
     const bool clicked = hit(id, pos, ImVec2(pos.x + w, pos.y + h), &hovered);
     if (hovered && !disabled) ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
-    const float lift = hovered && !disabled ? 2.0f : 0.0f;
+    const float lift = hovered && !disabled ? 1.4f : 0.0f;   // 2 px in the spec, 30% calmer
     const ImVec2 a(pos.x, pos.y - lift), b(pos.x + w, pos.y + h - lift);
     const float alpha = disabled ? 0.4f : 1.0f;
     ImDrawList* dl = drawList();
@@ -120,7 +120,7 @@ bool roundButton(const char* id, ImVec2 c, float d, const char* icon, Tone tone,
     bool hovered = false;
     const bool clicked = hit(id, ImVec2(c.x - d * 0.5f, c.y - d * 0.5f), ImVec2(c.x + d * 0.5f, c.y + d * 0.5f), &hovered);
     if (hovered && !disabled) ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
-    const float lift = hovered && !disabled ? 2.0f : 0.0f;
+    const float lift = hovered && !disabled ? 1.4f : 0.0f;
     const ImVec2 p(c.x, c.y - lift);
     const float alpha = disabled ? 0.38f : 1.0f;
     ImDrawList* dl = drawList();

@@ -51,7 +51,7 @@ void jump(App& app, const std::string& when, bool select = true) {
     TimeTravelState& st = app.timeTravel;
     st.probes.clear();
     int v = -1;
-    const Status s = app.db.resolve("@\"" + when + "\"", v);
+    const Status s = app.db->resolve("@\"" + when + "\"", v);
     if (!s.ok) {
         app.toast(s.message, false);
         st.lastResult = -1;
@@ -59,21 +59,21 @@ void jump(App& app, const std::string& when, bool select = true) {
     }
     long long t = 0;
     Clock::parse(when, t);
-    probes(app.db.versions(), t, st.probes);
+    probes(app.db->versions(), t, st.probes);
     st.lastResult = v;
     st.steps = static_cast<int>(st.probes.size());
-    if (select) app.selectedVersion = v == app.db.versions().head() ? -1 : v;
+    if (select) app.selectedVersion = v == app.db->versions().head() ? -1 : v;
 }
 
 std::string dayOf(const App& app) {
-    const VersionTable& vt = app.db.versions();
+    const VersionTable& vt = app.db->versions();
     const long long t = vt.head() >= 1 ? vt.info(1).time : 0;
     const std::string s = t == 0 ? "" : Clock::format(t);
     return s.size() >= 10 ? s.substr(0, 10) : "2026-11-20";
 }
 
 int firstTagged(const App& app) {
-    const HashTable& tags = app.db.tags();
+    const HashTable& tags = app.db->tags();
     int best = -1;
     for (std::size_t b = 0; b < tags.bucketCount(); ++b) {
         DynamicArray<std::string> names;
@@ -90,7 +90,7 @@ int firstTagged(const App& app) {
 }
 
 std::string tagOf(const App& app, int version) {
-    const HashTable& tags = app.db.tags();
+    const HashTable& tags = app.db->tags();
     for (std::size_t b = 0; b < tags.bucketCount(); ++b) {
         DynamicArray<std::string> names;
         tags.bucketKeys(b, names);
@@ -112,7 +112,7 @@ int versionPicker(App& app, const char* id, ImVec2 anchor) {
         ImGui::Dummy(ImVec2(0, 30));
         ImGui::BeginChild("pick", ImVec2(224, 250), false);
         ImDrawList* cd = ImGui::GetWindowDrawList();
-        for (int v = app.db.versions().head(); v >= 0; --v) {
+        for (int v = app.db->versions().head(); v >= 0; --v) {
             const ImVec2 p = ImGui::GetCursorScreenPos();
             ImGui::PushID(v);
             bool hov = false;
@@ -120,7 +120,7 @@ int versionPicker(App& app, const char* id, ImVec2 anchor) {
             cd->AddRectFilled(p, ImVec2(p.x + 216, p.y + 34), theme::rgba(18, 18, 20, hov ? 0.08f : 0.03f), 12);
             ui::text(cd, f.bold, 14.0f, ImVec2(p.x + 10, p.y + 9), theme::TEXT, "v" + std::to_string(v));
             ui::text(cd, f.ui, 13.0f, ImVec2(p.x + 50, p.y + 10), theme::MUTED,
-                     ui::ellipsize(f.ui, 13.0f, app.db.versions().info(v).author, 160));
+                     ui::ellipsize(f.ui, 13.0f, app.db->versions().info(v).author, 160));
             ImGui::PopID();
             ImGui::SetCursorScreenPos(ImVec2(p.x, p.y + 38));
         }
@@ -134,9 +134,10 @@ int versionPicker(App& app, const char* id, ImVec2 anchor) {
 // ---------------------------------------------------------------- Viewing vN
 void viewingCard(App& app, ImDrawList* dl, const Rect& r) {
     const fonts::Set& f = fonts::get();
+    app.mark("viewing", r.a, r.b);
     glass::panel(dl, r.a, r.b, glass::Style::Light, theme::R_CARD);
     const int v = app.view();
-    const VersionInfo& vi = app.db.versions().info(v);
+    const VersionInfo& vi = app.db->versions().info(v);
     const float x = r.a.x + 24.0f, right = r.b.x - 24.0f;
     ui::text(dl, f.semibold, 18.0f, ImVec2(x, r.a.y + 30), theme::TEXT, "Viewing");
     ui::text(dl, f.titleL, 32.0f, ImVec2(x + 80, r.a.y + 20), theme::INK, "V" + std::to_string(v));
@@ -151,7 +152,7 @@ void viewingCard(App& app, ImDrawList* dl, const Rect& r) {
     ui::text(dl, f.ui, 13.0f, ImVec2(right, r.a.y + 32), theme::MUTED, vi.author + " \xC2\xB7 " + hhmm(vi.time), 1.0f);
 
     DynamicArray<KeyValue> rows;
-    app.db.range("", "\x7f", "v" + std::to_string(v), rows);
+    app.db->range("", "\x7f", "v" + std::to_string(v), rows);
     const float gy = r.a.y + 78.0f;
     const float tileH = (r.b.y - 22.0f - gy - 12.0f) * 0.5f;
     const int cols = 4;
@@ -190,12 +191,13 @@ void viewingCard(App& app, ImDrawList* dl, const Rect& r) {
 void jumpCard(App& app, ImDrawList* dl, const Rect& r) {
     const fonts::Set& f = fonts::get();
     TimeTravelState& st = app.timeTravel;
+    app.mark("jump", r.a, r.b);
     glass::panel(dl, r.a, r.b, glass::Style::Dark, theme::R_CARD);
     const float x = r.a.x + 24.0f, right = r.b.x - 24.0f;
     ui::text(dl, f.title, 27.0f, ImVec2(x, r.a.y + 22), theme::ON_DARK, "JUMP TO A TIME");
     if (ui::roundButton("cal", ImVec2(right - 14, r.a.y + 40), 36, fonts::icon::CALENDAR, ui::Tone::OnDark)) ui::openPopover("time_pop");
 
-    const VersionTable& vt = app.db.versions();
+    const VersionTable& vt = app.db->versions();
     const int head = vt.head();
     const std::string day = dayOf(app);
     std::string chips[4];
@@ -279,9 +281,10 @@ void jumpCard(App& app, ImDrawList* dl, const Rect& r) {
 void changesCard(App& app, ImDrawList* dl, const Rect& r) {
     const fonts::Set& f = fonts::get();
     TimeTravelState& st = app.timeTravel;
+    app.mark("changes", r.a, r.b);
     glass::panel(dl, r.a, r.b, glass::Style::Light, theme::R_CARD);
     const float x = r.a.x + 24.0f, right = r.b.x - 24.0f;
-    const int head = app.db.versions().head();
+    const int head = app.db->versions().head();
     int to = st.compareTo >= 0 && st.compareTo <= head ? st.compareTo : app.view();
     int from = st.compareFrom >= 0 && st.compareFrom <= head ? st.compareFrom : -1;
     if (from < 0) {
@@ -302,7 +305,7 @@ void changesCard(App& app, ImDrawList* dl, const Rect& r) {
 
     DynamicArray<Change> changes;
     DiffStats stats{0, 0, 0, 0, 0};
-    app.db.diff(fromLabel, toLabel, changes, stats);
+    app.db->diff(fromLabel, toLabel, changes, stats);
     float y = r.a.y + 78.0f;
     const float rowH = 44.0f;
     const std::size_t room = static_cast<std::size_t>((r.b.y - 20.0f - y) / (rowH + 8.0f));
@@ -329,6 +332,7 @@ void changesCard(App& app, ImDrawList* dl, const Rect& r) {
 // ---------------------------------------------------------------- Key timeline
 void timelineCard(App& app, ImDrawList* dl, const Rect& r) {
     const fonts::Set& f = fonts::get();
+    app.mark("timeline", r.a, r.b);
     glass::panel(dl, r.a, r.b, glass::Style::Light, theme::R_CARD);
     const float x = r.a.x + 24.0f, right = r.b.x - 24.0f;
     ui::text(dl, f.semibold, 18.0f, ImVec2(x, r.a.y + 30), theme::TEXT, "Key timeline");
@@ -341,7 +345,7 @@ void timelineCard(App& app, ImDrawList* dl, const Rect& r) {
     ui::chip("keychip", ImVec2(right - ui::textWidth(f.ui, 14.0f, chipLabel) - 30, r.a.y + 24), chipLabel, true, false, 36.0f);
 
     DynamicArray<ChangeEvent> events;
-    app.db.history(key, events);
+    app.db->history(key, events);
     const std::size_t first = events.size() > 4 ? events.size() - 4 : 0;
     const std::size_t count = events.size() - first;
     const float ly = r.a.y + 100.0f;
@@ -364,7 +368,7 @@ void timelineCard(App& app, ImDrawList* dl, const Rect& r) {
             dl->AddCircleFilled(ImVec2(cx, ly), 8.0f, last ? theme::INK : theme::FAINT, 24);
         }
         ui::text(dl, f.num, 28.0f, ImVec2(cx, ly + 18), theme::INK, e.deleted ? "\xE2\x80\x94" : ui::ellipsize(f.num, 28.0f, e.value, 110), 0.5f);
-        const VersionInfo& vi = app.db.versions().info(e.version);
+        const VersionInfo& vi = app.db->versions().info(e.version);
         std::string who = e.cause == "SET" || e.cause == "COMMIT" || e.cause == "DEL" ? vi.author : (e.cause == "UNDO" ? std::string("undo") : (e.cause == "REDO" ? std::string("redo") : std::string("rollback")));
         ui::text(dl, f.ui, 13.0f, ImVec2(cx, ly + 56), theme::MUTED, "v" + std::to_string(e.version) + " \xC2\xB7 " + who, 0.5f);
     }
@@ -376,7 +380,7 @@ void timelineCard(App& app, ImDrawList* dl, const Rect& r) {
     if (ui::pill("tl_blame", ImVec2(x + fw + 10, by), std::string(fonts::icon::USER) + "  Blame", ui::Tone::Light, false)) {
         ChangeEvent ev{0, "", false, ""};
         VersionInfo info{nullptr, "", "", 0, 0, 0, -1, 0, 0};
-        const Status s = app.db.blame(key, ev, info);
+        const Status s = app.db->blame(key, ev, info);
         if (s.ok) app.toast("v" + std::to_string(ev.version) + " by " + info.author + " at " + hhmm(info.time) + ": \"" + info.message + "\"");
         else app.report(s);
     }
@@ -384,7 +388,7 @@ void timelineCard(App& app, ImDrawList* dl, const Rect& r) {
         const int target = events.back().version - 1 >= 0 ? events.back().version - 1 : 0;
         const std::string label = "Restore v" + std::to_string(target);
         if (ui::pill("tl_restore", ImVec2(right - ui::pillWidth(label, false), by), label, ui::Tone::Light, false)) {
-            app.report(app.db.rollback("v" + std::to_string(target)));
+            app.report(app.db->rollback("v" + std::to_string(target)));
             app.selectedVersion = -1;
         }
     }
@@ -401,7 +405,7 @@ void timelineCard(App& app, ImDrawList* dl, const Rect& r) {
             ui::text(cd, f.bold, 14.0f, ImVec2(p.x + 10, p.y + 9), theme::TEXT, "v" + std::to_string(e.version));
             ui::text(cd, f.ui, 13.0f, ImVec2(p.x + 56, p.y + 10), theme::TEXT, e.deleted ? "(deleted)" : ui::ellipsize(f.ui, 13.0f, e.value, 120));
             ui::text(cd, f.ui, 13.0f, ImVec2(p.x + 306, p.y + 10), theme::MUTED,
-                     app.db.versions().info(e.version).author + " \xC2\xB7 " + e.cause, 1.0f);
+                     app.db->versions().info(e.version).author + " \xC2\xB7 " + e.cause, 1.0f);
             ImGui::SetCursorScreenPos(ImVec2(p.x, p.y + 38));
         }
         ImGui::Dummy(ImVec2(0, 2));
@@ -411,6 +415,10 @@ void timelineCard(App& app, ImDrawList* dl, const Rect& r) {
 }
 
 }  // namespace
+
+void timeJump(App& app, const std::string& when, bool select) {
+    jump(app, when, select);
+}
 
 float drawTimeTravel(App& app, ImVec2 origin, float width) {
     ImDrawList* dl = ImGui::GetWindowDrawList();
