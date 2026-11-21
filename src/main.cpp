@@ -1,4 +1,7 @@
-// ChronoDB command-line REPL (interface layer, scaffolding written at T-00): banner, prompt, one command per line.
+// chronodb — the console program (interface layer).
+//   ./chronodb             the friendly menu (ConsoleApp, CON-03)
+//   ./chronodb --plain     the menu without colours or screen clearing
+//   ./chronodb --commands  the original command line (CommandParser) for experts and the viva
 
 #include <exception>
 #include <iostream>
@@ -7,6 +10,7 @@
 #include "chronodb/Ansi.h"
 #include "chronodb/ChronoDB.h"
 #include "chronodb/CommandParser.h"
+#include "chronodb/ConsoleApp.h"
 
 namespace {
 
@@ -20,9 +24,19 @@ const char* const BANNER = R"ART(
 
 }  // namespace
 
-int main() {
+int main(int argc, char** argv) {
+    bool commands = false, plain = false;
+    for (int i = 1; i < argc; ++i) {
+        const std::string a = argv[i];
+        if (a == "--commands") commands = true;
+        else if (a == "--plain") plain = true;
+    }
     ChronoDB db;
-    Ansi ansi(true);
+    if (!commands) {
+        console::ConsoleApp app(db, std::cin, std::cout, plain);
+        return app.run();
+    }
+    Ansi ansi(!plain);
     CommandParser parser(db, ansi);
 
     std::cout << ansi.cyan(BANNER) << '\n'
