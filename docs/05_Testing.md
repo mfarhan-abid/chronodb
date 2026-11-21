@@ -33,6 +33,7 @@ Tests use our own `tests/TestFramework.h` (TEST / CHECK / CHECK_EQ / SKIP) and r
 | AC-25 | test_verify.cpp | clean_intact, tamper_detected_first_broken, earlier_seals_ok, merkle_changes_on_any_field | Shivam |
 | AC-26 | test_stats.cpp | hand_computed_ratio | Farhan |
 | — | test_dynamic_array.cpp, test_stack.cpp, test_pointer_set.cpp, test_merkle.cpp | basics, growth, deep copy, empty guards, FNV test vectors | owners |
+| Console menu (CON-04) | test_console_app.cpp | startup, add mark (valid / invalid), change, delete confirm/cancel, search did-you-mean, time travel by version and clock, compare, history/blame, undo/redo/restore, group save/cancel, verify, tags, import, end of input, help | Shivam |
 | AC-14 | test_demo.cpp | story_runs_without_unexpected_errors | Farhan |
 | AC-12 | leak tool | see 06_Deployment.md §4 | All |
 

@@ -97,6 +97,9 @@ n = keys in the tree (incl. tombstones), V = versions, k = results, d = differin
 [screenshot] `exports/sharing.html`: v8 and v9 drawn together, shared nodes stored once.
 [screenshot] `HASHVIZ` and `STATS`.
 
+### Console menu
+The console program opens a numbered menu that mirrors the GUI (view, add or change, delete, search, time travel, compare, history, undo / redo / restore, group changes, under the hood, verify, admin tools). Each result is one plain-English line plus a tip in data-structure terms; `chronodb --commands` keeps the original command line.
+
 ### User interface (GUI)
 Besides the console (kept as a working backup), ChronoDB has a desktop GUI built with Dear ImGui, GLFW and OpenGL: one scrolling page with a sticky frosted-glass top bar (live counters, search with did-you-mean, undo/redo, author). The **Overview** shows the selected key, the CHRONODB wordmark above the floating head tree (nodes new in the shown version are filled) and a version scrubber; **Time Travel** shows any version, finds the version at a clock time by binary search (and shows the probed versions), and diffs two versions; **Under the Hood** replays an insert step by step on a sandbox copy (path copies, the imbalance, the rotation) without touching the database; **Integrity** scans the seal chain and catches a forged version; **Guided Demo** runs the "Who changed the mark?" story scene by scene on its own database. The GUI only calls the `ChronoDB` facade; the only additions to the core API were two read-only accessors (`canUndo()`, `canRedo()`). Screenshots: `report/screens/01_overview.png` … `06_empty_start.png`.
 

@@ -374,3 +374,9 @@ Q-1 `std::vector` (instructor) · Q-2 D-05 · Q-3 D-06 read-your-writes · Q-4 h
 - **Glass is drawn, not blurred:** gradient background + soft blobs + layered shadows + translucent rounded panels (DESIGN_SPEC §5), because ImGui cannot blur what is behind a window.
 - Files: `gui/include/chronodb_gui/` (App, Theme, Fonts, Glass, Widgets, Motion, TreeView, Sections) and `gui/src/` (one .cpp per header + one per page section + `main_gui.cpp`).
 - Branches (old D-18) were removed from scope in GUI-01.
+
+## 14. Console menu (added in CON-01..05)
+- **Interface layer:** `ConsoleUI` (`include/chronodb/ConsoleUI.h`, `src/ConsoleUI.cpp`) is a toolkit: header, menu, ask, askNumber, askYesNo, pickFromList, paged table, ok / warn / err / tip. All of it reads an `std::istream` and writes an `std::ostream`, so every screen is testable. Monochrome styles; a plain mode prints no ANSI codes.
+- **`ConsoleApp`** (`include/chronodb/ConsoleApp.h`, `src/ConsoleApp.cpp`) is the menu app. It calls only the `ChronoDB` facade and the read-only helpers `TreePrinter`, `HashViz`, `Exporter::toHtml` and `suggest::editDistance`. Lists use `DynamicArray`.
+- **`CommandParser` is kept as the engine** for the GUI's Guided Demo and sample data, the tests, `demo/story.txt`, the console's expert mode, file import and the step-by-step TRACE. `RUN` is implemented inside `CommandParser`; `Demo.h/.cpp` and the `DEMO` command were removed (the GUI parses the story itself).
+- `src/main.cpp`: the menu by default, `--plain`, and `--commands` for the command line. No core data structure changed.

@@ -34,6 +34,23 @@ ctest --test-dir build --output-on-failure
 ```
 Windows (MSYS2 UCRT64 g++ + Ninja): the same commands, then `.\build\chronodb.exe`.
 
+### Console (menu)
+`./build/chronodb` starts a friendly numbered menu that mirrors the GUI; `./build/chronodb --plain` turns off colours, and `./build/chronodb --commands` starts the original command line (for experts and the viva; `RUN demo/story.txt` works there).
+```
+ 1 View all data            2 Add or change a value    3 Delete a key
+ 4 Search                   5 Time travel              6 Compare two versions
+ 7 History of a key         8 Undo, redo or restore    9 Group changes
+10 Under the hood          11 Check history is safe   12 Admin tools
+ H Help                     0 Exit
+```
+Add your first mark:
+1. Start `./build/chronodb`, answer **y** to load the sample class and press Enter to keep the name `clerk_ali`.
+2. Type **2** (Add or change a value), then **1** (Student mark).
+3. Type a new roll number, e.g. **25k-0123**.
+4. Type **1** for the subject DS.
+5. Type the mark, e.g. **76**, and answer **y**.
+6. You see `Saved as v9. Only the path to this key was copied (4 nodes); everything else (5) is shared with v8.` Type **?** at any question for help.
+
 ### Desktop GUI
 The first build downloads Dear ImGui and GLFW automatically (internet needed once).
 ```
