@@ -13,14 +13,14 @@ All phases of `ChronoDB_Final_GUI_Pack/PROMPT_FOR_CLAUDE_CODE.md` (0–8) were r
 | Commit | Phase |
 |---|---|
 | `c12961f` | GUI-00 design pack copied into `gui/` |
-| `eea0aa6` | GUI-01 backup tag + console cleanup + docs |
-| `c0fce25` | GUI-02 foundation |
-| `95bfc36` | GUI-03 Overview |
-| `d9db7ae` | GUI-04 Time Travel |
-| `666fbba` | GUI-05 Under the Hood |
-| `f90d273` | GUI-06 Integrity |
-| `255337b` | GUI-07 Guided Demo |
-| `e7a0999` | GUI-08 polish, tests, screenshots, docs |
+| `518c30d` | GUI-01 backup tag + console cleanup + docs |
+| `d032b1e` | GUI-02 foundation |
+| `d614d43` | GUI-03 Overview |
+| `9abece1` | GUI-04 Time Travel |
+| `8c3978f` | GUI-05 Under the Hood |
+| `f00ca11` | GUI-06 Integrity |
+| `900bdf9` | GUI-07 Guided Demo |
+| `c639ba7` | GUI-08 polish, tests, screenshots, docs |
 
 (A final commit adds this summary.)
 
@@ -136,8 +136,8 @@ The GUI's own lists use our `DynamicArray`. No `std::vector`, `map` or other std
 
 ## Left to do
 1. **Review by the drivers:** each named driver should read their phase's files and be able to explain them in the viva. All commits were made from this laptop's identity (M. Farhan Abid) with `Co-Authored-By: Claude`. Ownership step 1 of `ROADMAP.md` (each member re-implements their core module) was not part of this run.
-2. **Accidental pack copy:** the `GUI-01` commit picked up the unzipped `ChronoDB_Final_GUI_Pack/` folder (about 9 MB of duplicate files). GUI-08 untracked it and added it to `.gitignore`, but the copy is still in that commit. **Squash-merge** `gui-build` (or rebase it) so it does not reach GitHub.
-3. **Push when ready:**
+2. **Accidental pack copy (fixed):** the unzipped `ChronoDB_Final_GUI_Pack/` folder that GUI-01 picked up was removed from the branch's own commits before pushing, so it never reached GitHub. The final files did not change.
+3. **Pushed and merged** (see the update at the end). Still to do on GitHub:
    - `git push origin v1.0-console`
    - `git push -u origin gui-build`
    - then open a PR.
