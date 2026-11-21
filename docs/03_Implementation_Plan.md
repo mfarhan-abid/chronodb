@@ -5,7 +5,7 @@ Turns the PRD and TRD into bounded, verifiable tasks. Owners are a **proposal**;
 **Golden rule: the core comes first.** Nobody starts the visual layer (M4) until the M3 gate passes. Pretty output on a buggy tree loses more marks than it gains.
 
 ## 1. Deliverables
-CLI with FR-01..28 (FR-29 stretch), test suite AC-01..26, benchmark, story demo, report, release tag `v1.0`.
+CLI with FR-01..28, test suite AC-01..26, benchmark, story demo, report, release tag `v1.0`.
 
 ## 2. Module ownership (balanced: about 10 tasks each, each person owns core and visible features)
 | Member | Core | Insight / power features |
@@ -25,7 +25,7 @@ Everyone must be able to explain every module (the mock viva covers all of them)
 | **M3 Core complete (GATE)** | W4 | T-07, T-10, T-11, T-13, T-14: AC-03, AC-05, AC-06, AC-08, AC-09, AC-10, AC-13 (core rows) |
 | M4 Visual layer | W5 | T-15, T-16, T-17, T-20, T-21, T-22: AC-15, AC-16, AC-19, AC-26 |
 | M5 Power features | W6 | T-18, T-19, T-23..T-27: AC-17, AC-18, AC-20..AC-25 |
-| M6 Story & polish | W7 | T-28, T-29 (+ T-32 stretch): AC-14, benchmark numbers |
+| M6 Story & polish | W7 | T-28, T-29: AC-14, benchmark numbers |
 | M7 Release | W8 | T-30, T-31: AC-12, report, mock viva, tag `v1.0` |
 
 ## 4. Task list
@@ -70,7 +70,6 @@ Format: **ID — outcome (owner, week)** · refs · depends on · done when.
 - **T-29 — Benchmark (Hamza, W7)** · G-2, G-3, NFR-05 · T-05, T-21 · Release build table: nodes and time, path copying vs copy-everything, at n = 1k, 10k, 100k; an ASCII bar chart printed.
 - **T-30 — Leak check + report (All, W8)** · AC-12, report outline · — · clean leak report saved; every complexity in the report re-checked against the code.
 - **T-31 — Mock viva (All, W8)** · CLAUDE.md §3 · — · each member passes a mock viva on two modules they did not write.
-- **T-32 — (Stretch) Branches (Shivam, W7)** · FR-29, D-18 · M5 done · AC-27.
 
 ## 5. Dependency graph
 ```
@@ -121,9 +120,20 @@ GitHub Issues: one per task, labelled with the owner (created by Claude Code in 
 | T-29 | Hamza | done | | |
 | T-30 | All | review | | leak check saved (report/leak_check.txt); report draft report/REPORT.md | | |
 | T-31 | All | todo | | |
-| T-32 | Shivam | todo | | stretch |
 
 ## 7. Risks
 - T-05 (rotations with path copying) blocks almost everything: start it on day 1 of W2 and write the persistence test first.
 - Feature creep: if M3 slips by more than a week, drop T-19, T-18 HTML and T-32.
 - Golden-text tests break whenever formatting changes: freeze the TREE/TRACE formats at the end of W5.
+
+## 8. GUI tasks (added in GUI-01)
+| Task | Outcome | Driver |
+|---|---|---|
+| GUI-01 | Backup tag `v1.0-console`; remove branches and `LOG --graph`; singular counts; docs updated | Farhan |
+| GUI-02 | Window, fonts, theme, glass, widgets, motion, scrolling page + sticky top bar | Farhan |
+| GUI-03 | Overview: hero wordmark + tree (Hamza), left key card + toolbar + bottom row (Farhan), version list (Shivam) | All |
+| GUI-04 | Time Travel section | Shivam |
+| GUI-05 | Under the Hood: tree view, insert step player, memory | Hamza |
+| GUI-06 | Integrity section | Shivam |
+| GUI-07 | Guided Demo section | Farhan (scene text by all) |
+| GUI-08 | Polish, keyboard, responsiveness, manual tests, screenshots, docs | All |

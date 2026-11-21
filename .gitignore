@@ -21,3 +21,6 @@ Thumbs.db
 
 # VS Code logs (shared configs in .vscode/ ARE committed)
 .vscode/*.log
+
+# Unzipped GUI design pack (its gui/ folder is copied to the project root)
+ChronoDB_Final_GUI_Pack/

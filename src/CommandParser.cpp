@@ -53,7 +53,7 @@ const CommandInfo COMMANDS[] = {
     {"HISTORY",  1, 1, "HISTORY key",                    "timeline of every value key has held",                        "HISTORY 25k-0799:DS"},
     {"BLAME",    1, 1, "BLAME key",                      "who last changed key, when, and why",                         "BLAME 25k-0799:DS"},
     {"AUTHOR",   1, 1, "AUTHOR name",                    "author recorded on later versions",                           "AUTHOR prof_khan"},
-    {"LOG",      0, 1, "LOG [--graph]",                  "list versions: number, tags, author, time, message",          "LOG --graph"},
+    {"LOG",      0, 0, "LOG",                            "list versions: number, tags, author, time, message",          "LOG"},
     {"TAG",      2, 3, "TAG ref name [--force]",         "give a version a name",                                       "TAG v8 marks-entered"},
     {"TAGS",     0, 0, "TAGS",                           "list all tags",                                               "TAGS"},
     {"CLOCK",    1, 1, "CLOCK \"YYYY-MM-DD HH:MM\" | REAL", "fix the simulated clock, or go back to real time",         "CLOCK \"2026-11-20 09:00\""},
@@ -68,9 +68,6 @@ const CommandInfo COMMANDS[] = {
     {"COLOR",    1, 1, "COLOR ON|OFF",                   "turn colours and symbols on or off",                          "COLOR OFF"},
     {"RUN",      1, 1, "RUN file",                       "run commands from a file, without pauses",                    "RUN demo/quick.txt"},
     {"DEMO",     0, 1, "DEMO [file]",                    "guided story with pauses (default demo/story.txt)",           "DEMO"},
-    {"BRANCH",   1, 2, "BRANCH name [@ref]",             "(stretch) start a new line of history",                       "BRANCH retake @v8"},
-    {"CHECKOUT", 1, 1, "CHECKOUT name",                  "(stretch) switch to a branch",                                "CHECKOUT retake"},
-    {"BRANCHES", 0, 0, "BRANCHES",                       "(stretch) list branches",                                     "BRANCHES"},
     {"HELP",     0, 1, "HELP [command]",                 "list commands, or show one command in detail",                "HELP DIFF"},
     {"EXIT",     0, 0, "EXIT",                           "quit (inside RUN/DEMO: stop that file)",                      "EXIT"},
 };
@@ -79,7 +76,7 @@ const std::size_t COMMAND_COUNT = sizeof(COMMANDS) / sizeof(COMMANDS[0]);
 const char* const COMMAND_NAMES[] = {
     "SET", "GET", "DEL", "RANGE", "KEYS", "DIFF", "ROLLBACK", "UNDO", "REDO", "BEGIN", "COMMIT", "ABORT",
     "HISTORY", "BLAME", "AUTHOR", "LOG", "TAG", "TAGS", "CLOCK", "TREE", "TRACE", "EXPORT", "PLAY", "HASHVIZ",
-    "STATS", "VERIFY", "TAMPER", "COLOR", "RUN", "DEMO", "BRANCH", "CHECKOUT", "BRANCHES", "HELP", "EXIT",
+    "STATS", "VERIFY", "TAMPER", "COLOR", "RUN", "DEMO", "HELP", "EXIT",
 };
 static_assert(sizeof(COMMAND_NAMES) / sizeof(COMMAND_NAMES[0]) == sizeof(COMMANDS) / sizeof(COMMANDS[0]),
               "COMMAND_NAMES must list every command");
@@ -194,6 +191,11 @@ std::string tagsOf(const HashTable& tags, int v) {
         }
     }
     return result;
+}
+
+// "1 change" / "2 changes" (GUI-01: singular when the count is 1).
+std::string countOf(std::size_t n, const std::string& word) {
+    return std::to_string(n) + " " + word + (n == 1 ? "" : "s");
 }
 
 bool parseNonNegative(const std::string& s, long long& out) {
@@ -373,7 +375,7 @@ bool CommandParser::execute(const std::string& line, std::ostream& out) {
         }
         out << ansi.grey("stats: visited " + std::to_string(stats.visited) + " of " + std::to_string(stats.totalA) +
                          " + " + std::to_string(stats.totalB) + " nodes" + ansi.dot() + "skipped " +
-                         std::to_string(stats.skippedByPointer + stats.skippedByHash) + " shared subtrees")
+                         countOf(stats.skippedByPointer + stats.skippedByHash, "shared subtree"))
             << '\n';
     } else if (cmd == "ROLLBACK") {
         if (!looksLikeRef(a[0], false)) { fail(badRef(a[0])); return true; }
@@ -419,23 +421,6 @@ bool CommandParser::execute(const std::string& line, std::ostream& out) {
         out << ansi.okMark() << " author = " << a[0] << '\n';
     } else if (cmd == "LOG") {
         const VersionTable& vt = db.versions();
-        if (argc == 1) {
-            if (toUpper(a[0]) != "--GRAPH") { fail(std::string("usage: ") + info->usage); return true; }
-            // Task T-22 (FR-12): newest first, like git. A filled dot = a version that built new nodes; a hollow dot =
-            // a pointer move (ROLLBACK/UNDO/REDO, 0 new nodes). Branch forks come with T-32 (stretch).
-            const std::string line = ansi.on() ? "\u2502" : "|";
-            for (int v = vt.head(); v >= 0; --v) {
-                const VersionInfo& vi = vt.info(v);
-                const bool moved = v > 0 && vi.newNodes == 0;
-                const std::string dot = ansi.on() ? (moved ? "\u25cb" : "\u25cf") : (moved ? "o" : "*");
-                const std::string tagNames = tagsOf(db.tags(), v);
-                out << (moved ? ansi.yellow(dot) : ansi.green(dot)) << ' ' << ansi.bold("v" + std::to_string(v))
-                    << (tagNames.empty() ? std::string() : " " + ansi.cyan("[" + tagNames + "]")) << "  " << vi.author
-                    << "  " << formatTime(vi.time) << "  \"" << vi.message << "\"\n";
-                if (v > 0) out << line << '\n';
-            }
-            return true;
-        }
         for (int v = 0; v <= vt.head(); ++v) {
             const VersionInfo& vi = vt.info(v);
             const std::string tagNames = tagsOf(db.tags(), v);
@@ -585,7 +570,7 @@ bool CommandParser::execute(const std::string& line, std::ostream& out) {
             << r.nodesAllocated << " nodes\n"
             << "copy-everything  " << ansi.red(bar(r.copyEverythingNodes)) << ' ' << std::setw(10)
             << r.copyEverythingNodes << " nodes  (" << ratio.str() << " the memory of path copying)\n"
-            << "hash table " << r.hashSize << " keys" << ansi.dot() << r.buckets << " buckets" << ansi.dot() << "load "
+            << "hash table " << countOf(r.hashSize, "key") << ansi.dot() << r.buckets << " buckets" << ansi.dot() << "load "
             << load.str() << ansi.dot() << "longest chain " << r.longestChain << '\n';
     } else if (cmd == "VERIFY") {
         const std::string what = argc == 1 ? a[0] : std::string("ALL");
@@ -599,15 +584,6 @@ bool CommandParser::execute(const std::string& line, std::ostream& out) {
         runScript(a[0], out, false);
     } else if (cmd == "DEMO") {
         runScript(argc == 1 ? a[0] : std::string(DEFAULT_STORY), out, true);
-    } else if (cmd == "BRANCH") {
-        const std::string ref = argc == 2 ? a[1] : std::string("@head");
-        if (!looksLikeRef(ref, false)) { fail(badRef(ref)); return true; }
-        report(db.branch(a[0], ref));
-    } else if (cmd == "CHECKOUT") {
-        report(db.checkout(a[0]));
-    } else if (cmd == "BRANCHES") {
-        // TODO(Shivam, T-32, stretch): needs a facade accessor for the branch table (add it to TRD §5.11 first).
-        fail("BRANCHES not implemented yet (T-32, stretch)");
     } else if (cmd == "HELP") {
         if (argc == 1) {
             const CommandInfo* c = findCommand(toUpper(a[0]));

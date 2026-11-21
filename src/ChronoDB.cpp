@@ -16,10 +16,6 @@
 
 namespace {
 
-Status notImplemented(const char* task) {
-    return Status{false, std::string("not implemented yet (") + task + ")"};
-}
-
 std::string lower(const std::string& s) {
     std::string r = s;
     for (char& c : r) {
@@ -38,6 +34,11 @@ bool parseVersionNumber(const std::string& r, int& n) {
     }
     n = v;
     return true;
+}
+
+// "1 change" / "2 changes" (GUI-01).
+std::string countOf(std::size_t n, const std::string& word) {
+    return std::to_string(n) + " " + word + (n == 1 ? "" : "s");
 }
 
 Status ok(const std::string& message) {
@@ -257,17 +258,17 @@ Status ChronoDB::commit(const std::string& msg) {
         }
     }
     applyHeadChange(oldRoot, root, version, "COMMIT");            // hash table + ChangeLog in one pass (D-05)
-    const std::string message = msg.empty() ? "transaction (" + std::to_string(ops.size()) + " changes)" : msg;
+    const std::string message = msg.empty() ? "transaction (" + countOf(ops.size(), "change") + ")" : msg;
     commitVersion(root, message, pool.allocated() - before);
     undoRedo.recordChange(previous);
-    return ok("v" + std::to_string(version) + " created (" + std::to_string(ops.size()) + " changes in one version)");
+    return ok("v" + std::to_string(version) + " created (" + countOf(ops.size(), "change") + " in one version)");
 }
 
 Status ChronoDB::abort() {
     if (!txn.isOpen()) return fail("no open transaction");
     const std::size_t dropped = txn.staged();
     txn.abort();
-    return ok("transaction aborted: " + std::to_string(dropped) + " staged changes dropped, nothing changed");
+    return ok("transaction aborted: " + countOf(dropped, "staged change") + " dropped, nothing changed");
 }
 
 Status ChronoDB::history(const std::string& k, DynamicArray<ChangeEvent>& out) const {
@@ -315,7 +316,7 @@ Status ChronoDB::verify(const std::string& refOrAll, int& firstBroken) const {
         if (firstBroken >= 0) {
             return fail("version v" + std::to_string(firstBroken) + " forged: its seal no longer matches its contents");
         }
-        return ok("all " + std::to_string(versionTable.head() + 1) + " versions intact");
+        return ok("all " + countOf(static_cast<std::size_t>(versionTable.head() + 1), "version") + " intact");
     }
     int v = 0;
     const Status st = resolve(refOrAll, v);
@@ -385,6 +386,14 @@ const HashTable& ChronoDB::tags() const {
     return tagTable;
 }
 
+bool ChronoDB::canUndo() const {
+    return undoRedo.canUndo();
+}
+
+bool ChronoDB::canRedo() const {
+    return undoRedo.canRedo();
+}
+
 std::size_t ChronoDB::stagedCount() const {
     return txn.staged();
 }
@@ -392,18 +401,4 @@ std::size_t ChronoDB::stagedCount() const {
 StatsReport ChronoDB::stats() const {
     return StatsReport{versionTable.head() + 1, latest.size(), pool.allocated(), copyEverything,
                        latest.size(), latest.bucketCount(), latest.longestChain(), latest.loadFactor()};
-}
-
-// ---------------------------------------------------------------- stretch
-
-Status ChronoDB::branch(const std::string& name, const std::string& ref) {
-    // TODO(T-32, stretch): named head in a HashTable; VersionInfo.parent forms the version tree (D-18).
-    (void)name; (void)ref;
-    return notImplemented("T-32, stretch");
-}
-
-Status ChronoDB::checkout(const std::string& name) {
-    // TODO(T-32, stretch): switch head to the branch; update latest via Diff (D-05).
-    (void)name;
-    return notImplemented("T-32, stretch");
 }

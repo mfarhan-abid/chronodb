@@ -23,7 +23,7 @@ ChronoDB never overwrites anything. Every change creates a new immutable version
 29 functional requirements in three groups (PRD §7):
 - **Core:** SET / GET / DEL (tombstones), GET at any version, RANGE, DIFF with statistics, ROLLBACK, BEGIN / COMMIT / ABORT, HISTORY, BLAME, AUTHOR, LOG, RUN / HELP / EXIT, STATS.
 - **Visual layer:** TREE and TREE --compare, TRACE, EXPORT (.dot / .html), PLAY, HASHVIZ.
-- **Power features:** time queries + CLOCK, tags, UNDO / REDO, KEYS prefix search, did-you-mean, VERIFY + TAMPER, polished CLI, guided DEMO story. Branches (FR-29) were a stretch goal and were **not** built.
+- **Power features:** time queries + CLOCK, tags, UNDO / REDO, KEYS prefix search, did-you-mean, VERIFY + TAMPER, polished CLI, guided DEMO story. Branches (a stretch goal) were dropped from scope.
 
 Removed from earlier drafts: real persistent deletion (we keep tombstones; see §13) and saving to disk.
 Non-functional: all structures self-written, no `std::vector/map/list/...` in core code, C++17 only, no leaks, 100,000+ operations, invalid input never crashes.
@@ -97,6 +97,9 @@ n = keys in the tree (incl. tombstones), V = versions, k = results, d = differin
 [screenshot] `exports/sharing.html`: v8 and v9 drawn together, shared nodes stored once.
 [screenshot] `HASHVIZ` and `STATS`.
 
+### User interface (GUI)
+Besides the console (kept as a working backup), ChronoDB has a desktop GUI built with Dear ImGui, GLFW and OpenGL: one scrolling page with a sticky frosted-glass top bar (live counters, search with did-you-mean, undo/redo, author). The **Overview** shows the selected key, the CHRONODB wordmark above the floating head tree (nodes new in the shown version are filled) and a version scrubber; **Time Travel** shows any version, finds the version at a clock time by binary search (and shows the probed versions), and diffs two versions; **Under the Hood** replays an insert step by step on a sandbox copy (path copies, the imbalance, the rotation) without touching the database; **Integrity** scans the seal chain and catches a forged version; **Guided Demo** runs the "Who changed the mark?" story scene by scene on its own database. The GUI only calls the `ChronoDB` facade; the only additions to the core API were two read-only accessors (`canUndo()`, `canRedo()`). Screenshots: `report/screens/01_overview.png` … `06_empty_start.png`.
+
 ## 8. Benchmark
 
 Method: `bench/benchmark.cpp`, Release build (`-DCHRONODB_DEMO_TOOLS=OFF`), Apple M5, fixed seed 20261120, random keys from a key space equal to the number of operations (about 63% inserts, 37% updates). Path copying is timed. Copy-everything is counted with the STATS formula (sum of live keys over all versions); for n = 1,000 the tree was also **really copied** after every operation, and the measured count equals the formula exactly.
@@ -114,7 +117,7 @@ Nodes per SET grow like log n (9.4 → 12.8 → 16.1), while copy-everything gro
 Own framework (`tests/TestFramework.h`: TEST / CHECK / CHECK_EQ / SKIP) run by CTest. **179 tests pass, 0 fail, 1 skipped** (the stretch branches test).
 - **Unit:** every structure (DynamicArray, Stack, Merkle vectors, NodePool, AVL rotations and invariants, tombstones, Diff, HashTable, PointerSet, VersionTable, Clock, ChangeLog, TransactionManager, UndoRedo).
 - **Integration** through `ChronoDB`: transactions, rollback, undo/redo, tags, VERIFY/TAMPER, STATS.
-- **End-to-end golden text** through `CommandParser` with COLOR OFF and a fixed clock: every PRD §14 error row, TREE, TRACE (RR and LR rotations), HASHVIZ, STATS, LOG --graph.
+- **End-to-end golden text** through `CommandParser` with COLOR OFF and a fixed clock: every PRD §14 error row, TREE, TRACE (RR and LR rotations), HASHVIZ, STATS.
 - **Randomised:** Diff vs a brute-force reference on 300 version pairs; **AC-11** 100,000 random commands (SET/DEL/ROLLBACK/UNDO/REDO/transactions), hash table == head tree throughout; **AC-03** old versions unchanged after 100,000 further commands, then VERIFY ALL intact.
 - **Demo smoke test (AC-14):** the whole story runs with exactly the two planned errors.
 - **Memory:** leak check and sanitizers (§5).
@@ -145,7 +148,6 @@ The plan (docs/03 §2) assigned the modules below. **The git history shows that 
 - **Saving to disk** and reloading.
 - **Reclaiming garbage nodes** during a run (rotation leftovers) with mark-and-sweep.
 - **Cryptographic hashing** (SHA-256) for real security; FNV-1a is only tamper-evident.
-- **Branches** (FR-29, stretch) were not built.
 - STATS' longest-chain figure could be kept up to date to make STATS truly O(1).
 - A graphical interface; the HTML export draws at most 400 nodes.
 
@@ -155,4 +157,4 @@ The plan (docs/03 §2) assigned the modules below. **The git history shows that 
 - Merkle, R. C. (1987). *A Digital Signature Based on a Conventional Encryption Function*. CRYPTO '87.
 - Course textbook; AI Engineering Handbook (The Study Room), AI-DLC.
 
-**Use of AI (Claude Code, Anthropic).** Claude Code was first used as a mentor and for non-core scaffolding (build files, headers, CLI shell, test framework). From task T-01 onwards, at the team's request while two members were unavailable, **Claude Code wrote the implementations and tests of the data structures and features**, with every commit marked `Co-Authored-By: Claude`. The team directed the work, ran and checked every build and test, and is responsible for understanding and explaining each module. *(Team: confirm this paragraph matches what your instructor allows, and describe your own review work.)*
+**Use of AI (Claude Code, Anthropic).** Claude Code was first used as a mentor and for non-core scaffolding (build files, headers, CLI shell, test framework). From task T-01 onwards, at the team's request while two members were unavailable, **Claude Code wrote the implementations and tests of the data structures and features**, with every commit marked `Co-Authored-By: Claude`. **The desktop GUI (GUI-01..GUI-08) was also generated by Claude Code**, from the team's design pack (prototype, screens and spec), on the branch `gui-build`; each phase names the planned driver (Hamza, Shivam or Farhan), who must review that part and be able to explain it. The team directed the work, ran and checked every build and test, and is responsible for understanding and explaining each module. *(Team: confirm this paragraph matches what your instructor allows, and describe your own review work.)*

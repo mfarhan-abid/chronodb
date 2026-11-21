@@ -272,8 +272,6 @@ class ChronoDB { public:
     const VersionTable& versions() const;  const HashTable& table() const;  StatsReport stats() const;
     const HashTable& tags() const;      // added at T-00: TAGS, tags in LOG and the prompt (FR-21/27)
     size_t stagedCount() const;         // added at T-00: prompt "tx 3 staged" (FR-27)
-    // stretch (FR-29)
-    Status branch(const std::string& name, const std::string& ref);  Status checkout(const std::string& name);
 };
 ```
 
@@ -298,7 +296,7 @@ n = keys in the tree (including tombstones), H ≤ 1.44·log₂(n+2), V = versio
 | VERIFY ALL | O(V + U) where U = unique nodes over all versions | O(U) PointerSet | without the set it would be O(V·n) |
 | HASHVIZ | O(buckets + n) | | |
 | Did you mean | O(C·L²) | O(L²) or O(L) | edit-distance DP |
-| STATS | O(1) | | counters kept at every commit |
+| STATS | O(1) counters; longestChain() is O(buckets + n) | | counters kept at every commit; the longest-chain figure scans the buckets (GUI-01 correction) |
 | Copy-everything baseline | O(n) per update | O(n) per update | STATS counts Σ liveKeys(v) |
 
 ## 7. Memory ownership (D-03)
@@ -337,7 +335,6 @@ Format: Decision / Status / Context / Options / Choice and rationale / Trade-off
 | D-15 | Undo/redo semantics | proposed | Two stacks of version ids. UNDO/REDO each create one new version (like ROLLBACK). Any normal change clears redo. ROLLBACK counts as a normal change |
 | D-16 | Trace design | proposed | Observer interface `TraceSink*` passed into the core; null = off; never changes node counts |
 | D-17 | TAMPER | proposed | Only compiled with `CHRONODB_DEMO_TOOLS` (ON by default for the demo build, OFF for the release build). It forges new nodes and swaps a stored root without re-sealing. It never modifies an existing node, so there is no undefined behaviour |
-| D-18 | Branches (stretch) | proposed | `VersionInfo.parent`; branch name → head version in a HashTable; versions form a tree (DAG); UNDO stacks are per branch |
 
 Write the full 7-field record here when a decision becomes **decided**.
 
@@ -370,3 +367,10 @@ Write the full 7-field record here when a decision becomes **decided**.
 
 ## 12. Open questions
 Q-1 `std::vector` (instructor) · Q-2 D-05 · Q-3 D-06 read-your-writes · Q-4 how big a tree TREE should print by default (63 nodes proposed).
+
+## 13. GUI layer (added in GUI-01)
+- `gui/` holds the desktop app `chronodb_gui` (Dear ImGui v1.91.5 + GLFW 3.4, fetched by CMake `FetchContent`; OpenGL 3.2 core). Option `CHRONODB_GUI` (default ON); `-DCHRONODB_GUI=OFF` builds only the console, tests and benchmark.
+- **The GUI only calls the `ChronoDB` facade** (and, for the "Try an insert" preview, `pavl::insert` on its own sandbox `NodePool` with a recording `TraceSink`). No core structure is changed for the GUI; any list in GUI code uses our `DynamicArray` / `Stack`.
+- **Glass is drawn, not blurred:** gradient background + soft blobs + layered shadows + translucent rounded panels (DESIGN_SPEC §5), because ImGui cannot blur what is behind a window.
+- Files: `gui/include/chronodb_gui/` (App, Theme, Fonts, Glass, Widgets, Motion, TreeView, Sections) and `gui/src/` (one .cpp per header + one per page section + `main_gui.cpp`).
+- Branches (old D-18) were removed from scope in GUI-01.

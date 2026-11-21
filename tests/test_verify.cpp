@@ -20,7 +20,7 @@ TEST(clean_intact) {
 TEST(empty_store_intact) {
     ChronoDB db;
     int firstBroken = 0;
-    CHECK_EQ(db.verify("ALL", firstBroken).message, std::string("all 1 versions intact"));
+    CHECK_EQ(db.verify("ALL", firstBroken).message, std::string("all 1 version intact"));
 }
 
 #ifdef CHRONODB_DEMO_TOOLS

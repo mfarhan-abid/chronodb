@@ -1,0 +1,371 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ChronoDB GUI Prototype</title><style>
+@font-face{font-family:Inter;font-weight:400;src:url(fonts/inter-latin-400-normal.woff2)}
+@font-face{font-family:Inter;font-weight:500;src:url(fonts/inter-latin-500-normal.woff2)}
+@font-face{font-family:Inter;font-weight:600;src:url(fonts/inter-latin-600-normal.woff2)}
+@font-face{font-family:Inter;font-weight:700;src:url(fonts/inter-latin-700-normal.woff2)}
+@font-face{font-family:Oswald;font-weight:500;src:url(fonts/oswald-latin-500-normal.woff2)}
+@font-face{font-family:Oswald;font-weight:600;src:url(fonts/oswald-latin-600-normal.woff2)}
+@font-face{font-family:Oswald;font-weight:700;src:url(fonts/oswald-latin-700-normal.woff2)}
+:root{
+  --ink:#0f0f11; --ink2:rgba(20,20,23,.84); --ink3:rgba(255,255,255,.08);
+  --glass:rgba(255,255,255,.46); --glass2:rgba(255,255,255,.66); --edge:rgba(255,255,255,.7);
+  --text:#121214; --muted:#5f5f66; --faint:#9a9aa1; --on:#f2f2f3; --onm:#a2a2a9;
+  --g1:#f4f4f5; --g2:#d4d4d8; --g3:#a1a1aa; --g4:#6b6b73;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;min-height:100vh;font-family:Inter,system-ui,sans-serif;color:var(--text);-webkit-font-smoothing:antialiased;
+  background:#cfcfd2;overflow-x:hidden}
+.bg{position:fixed;inset:0;z-index:-1;background:radial-gradient(1200px 800px at 20% 10%,#ececee 0%,transparent 60%),radial-gradient(900px 700px at 85% 30%,#e4e4e6 0%,transparent 60%),linear-gradient(180deg,#d6d6d9,#c4c4c8)}
+.bg i{position:absolute;border-radius:50%;filter:blur(70px)}
+.wrap{max-width:1440px;margin:0 auto;padding:18px 28px 60px}
+.disp{font-family:Oswald,Inter,sans-serif;text-transform:uppercase;letter-spacing:.01em}
+.glass{background:var(--glass);backdrop-filter:blur(26px) saturate(140%);-webkit-backdrop-filter:blur(26px) saturate(140%);
+  border:1px solid var(--edge);box-shadow:0 18px 50px rgba(30,30,40,.10), inset 0 1px 0 rgba(255,255,255,.8);border-radius:30px}
+.dark{background:var(--ink2);color:var(--on);backdrop-filter:blur(26px);-webkit-backdrop-filter:blur(26px);
+  border:1px solid rgba(255,255,255,.10);box-shadow:0 22px 60px rgba(10,10,15,.28), inset 0 1px 0 rgba(255,255,255,.08);border-radius:30px}
+.inset{background:rgba(255,255,255,.55);border:1px solid rgba(255,255,255,.75);border-radius:20px}
+.dark .inset{background:var(--ink3);border:1px solid rgba(255,255,255,.08)}
+.row{display:flex;align-items:center;gap:10px}.col{display:flex;flex-direction:column;gap:10px}
+.between{justify-content:space-between}.fill{flex:1;min-width:0}
+.lbl{font-size:12px;color:var(--muted);font-weight:500}.dark .lbl{color:var(--onm)}
+.num{font-variant-numeric:tabular-nums}
+.btn{white-space:nowrap;height:44px;padding:0 18px;border-radius:22px;display:inline-flex;align-items:center;gap:9px;border:none;font:500 14px Inter;cursor:pointer;
+  background:var(--ink);color:#fff;transition:transform .2s ease, box-shadow .2s ease, background .2s ease}
+.btn:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(0,0,0,.18)}
+.btn.light{background:rgba(255,255,255,.75);color:var(--ink);border:1px solid rgba(255,255,255,.9)}
+.btn.ghost{background:rgba(255,255,255,.08);color:var(--on);border:1px solid rgba(255,255,255,.16)}
+.btn.sm{height:34px;padding:0 13px;font-size:13px;border-radius:17px}
+.cb{width:46px;height:46px;border-radius:23px;display:inline-flex;align-items:center;justify-content:center;border:none;cursor:pointer;
+  background:var(--ink);color:#fff;transition:transform .2s ease, background .2s ease;flex:none}
+.cb:hover{transform:translateY(-2px) scale(1.04)}
+.cb.light{background:rgba(255,255,255,.8);color:var(--ink);border:1px solid rgba(255,255,255,.95)}
+.cb.ghost{background:rgba(255,255,255,.10);color:var(--on);border:1px solid rgba(255,255,255,.16)}
+.cb.sm{width:34px;height:34px}
+.cb.on{outline:2px solid #fff;outline-offset:2px}
+.chip{height:32px;padding:0 13px;border-radius:16px;display:inline-flex;align-items:center;gap:6px;font:500 13px Inter;cursor:pointer;border:none;
+  background:rgba(255,255,255,.6);color:#2d2d31;transition:background .2s}
+.chip.on{background:var(--ink);color:#fff}
+.dark .chip{background:rgba(255,255,255,.10);color:var(--on)}.dark .chip.on{background:#f2f2f3;color:var(--ink)}
+.seg{display:inline-flex;padding:4px;border-radius:22px;background:rgba(255,255,255,.08);gap:2px}
+.seg button{height:32px;padding:0 14px;border-radius:16px;border:none;background:transparent;color:var(--onm);font:500 13px Inter;cursor:pointer}
+.seg button.on{background:#f2f2f3;color:var(--ink)}
+.light-seg{background:rgba(255,255,255,.5)}.light-seg button{color:var(--muted)}.light-seg button.on{background:var(--ink);color:#fff}
+.track{height:6px;border-radius:3px;background:rgba(255,255,255,.18);overflow:hidden}
+.track i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,#ffffff,#a1a1aa);transition:width 1s ease}
+.ltrack{background:rgba(0,0,0,.08)}.ltrack i{background:linear-gradient(90deg,#111113,#6b6b73)}
+.tag{font-size:11px;font-weight:600;padding:3px 9px;border-radius:10px;display:inline-block}
+.t-new{background:rgba(255,255,255,.75);color:#111}.t-chg{background:rgba(17,17,19,.10);color:#2a2a2e;border:1px solid rgba(17,17,19,.22)}.t-del{background:transparent;color:#4a4a50;border:1px dashed #6b6b73}
+.dark .t-new{background:#f2f2f3;color:#111}
+.av{width:38px;height:38px;border-radius:19px;background:var(--ink);color:#fff;display:inline-flex;align-items:center;justify-content:center;font:600 12px Inter;flex:none}
+.av.l{background:#f2f2f3;color:var(--ink)}
+.stat{display:flex;align-items:center;gap:10px;padding:0 16px;border-left:1px solid rgba(17,17,19,.18)}
+.stat .k{font-size:12px;line-height:1.2;color:#2f2f33;font-weight:500;white-space:nowrap}
+.stat .v{font:500 30px Inter;letter-spacing:-.03em}
+/* top bar */
+.top{position:sticky;top:12px;z-index:20;display:flex;align-items:center;gap:10px;padding:10px 12px 10px 22px;border-radius:34px}
+.brand{font:700 22px Oswald;letter-spacing:.02em;margin-right:8px}
+/* hero grid */
+.hero{display:grid;grid-template-columns:300px minmax(0,1fr) 312px;grid-template-rows:auto 250px;gap:16px;margin-top:22px}
+.stage{position:relative;height:520px;border-radius:34px;overflow:hidden}
+.wordmark{font:700 118px/0.95 Oswald;letter-spacing:.01em;text-transform:uppercase;
+  background:linear-gradient(180deg,#121214 0%,#3a3a40 60%,#8d8d95 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.float{animation:float 6s ease-in-out infinite}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+.tile{border-radius:22px;padding:14px;position:relative;overflow:hidden;background:rgba(255,255,255,.9);color:var(--ink)}
+.tile .fillg{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(180deg,rgba(17,17,19,.08),rgba(17,17,19,.55));transition:height 1.2s ease}
+.vcard{border-radius:24px;padding:14px 16px;background:rgba(255,255,255,.92);color:var(--ink);transition:transform .25s ease}
+.vcard:hover{transform:translateX(-4px)}
+.bars{display:flex;align-items:flex-end;gap:3px;height:84px}
+.bars span{flex:1;border-radius:8px 8px 4px 4px;background:linear-gradient(180deg,#ffffff,#a1a1aa);transition:height 1s ease}
+.lbars span{background:linear-gradient(180deg,#3a3a40,#111113)}
+/* sections */
+.sec{margin-top:70px}
+.sec-h{display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:18px}
+.sec-h .n{font:600 14px Oswald;color:var(--muted);letter-spacing:.12em}
+.sec-h h2{margin:2px 0 0;font:700 54px/1 Oswald;text-transform:uppercase;letter-spacing:.01em}
+.reveal{opacity:0;transform:translateY(28px) scale(.985);transition:opacity .7s ease, transform .7s cubic-bezier(.2,.7,.2,1)}
+.reveal.in{opacity:1;transform:none}
+.d1{transition-delay:.08s}.d2{transition-delay:.16s}.d3{transition-delay:.24s}.d4{transition-delay:.32s}
+.node{position:absolute;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:29px;display:flex;align-items:center;justify-content:center;
+  font:600 12px Inter;transition:left .55s cubic-bezier(.2,.7,.2,1), top .55s cubic-bezier(.2,.7,.2,1), background .3s, color .3s, box-shadow .3s}
+.node.shared{background:rgba(255,255,255,.06);border:1.5px solid rgba(255,255,255,.35);color:#cfcfd4}
+.node.new{background:#f2f2f3;color:#111;border:1.5px solid #f2f2f3}
+.node.cur{box-shadow:0 0 0 6px rgba(255,255,255,.18),0 0 0 7px rgba(255,255,255,.55)}
+.node.bad{box-shadow:0 0 0 6px rgba(0,0,0,.4),0 0 0 8px rgba(255,255,255,.9)}
+.edge{position:absolute;height:1.5px;transform-origin:0 50%;background:rgba(255,255,255,.28);transition:all .55s cubic-bezier(.2,.7,.2,1)}
+.edge.new{background:rgba(255,255,255,.85);height:2px}
+.blk{border-radius:20px;padding:14px;transition:all .3s ease}
+.blk.wait{background:rgba(255,255,255,.45);border:1px solid rgba(255,255,255,.7)}
+.blk.ok{background:rgba(255,255,255,.9);border:1px solid #fff}
+.blk.bad{background:#141416;color:#fff;border:1px solid #141416}
+.blk.scan{box-shadow:0 0 0 3px rgba(17,17,19,.5)}
+footer{margin-top:70px;display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
+@media (max-width:1100px){.hero{grid-template-columns:1fr}.hero>*{grid-column:auto!important;grid-row:auto!important}}
+</style></head>
+<body><div class="bg"><i style="width:620px;height:620px;left:-160px;top:-120px;background:#ffffff;opacity:.8"></i><i style="width:520px;height:520px;right:-120px;top:240px;background:#ffffff;opacity:.7"></i><i style="width:460px;height:460px;left:38%;top:58%;background:#9a9aa1;opacity:.35"></i><i style="width:380px;height:380px;left:8%;top:72%;background:#ffffff;opacity:.6"></i></div><div class="wrap">
+<header class="top glass">
+  <div class="brand">CHRONODB.</div>
+  <a class="cb" href="#overview" title="Overview"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg></a>
+  <a class="btn" href="#overview" style="text-decoration:none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5.5" r="2.3"/><circle cx="6" cy="17.5" r="2.3"/><circle cx="18" cy="17.5" r="2.3"/><path d="M10.8 7.5 7.2 15.4M13.2 7.5l3.6 7.9"/></svg> Time-travel store</a>
+  <a class="cb" href="#time" title="Time Travel"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg></a>
+  <a class="cb" href="#hood" title="Under the Hood"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5.5" r="2.3"/><circle cx="6" cy="17.5" r="2.3"/><circle cx="18" cy="17.5" r="2.3"/><path d="M10.8 7.5 7.2 15.4M13.2 7.5l3.6 7.9"/></svg></a>
+  <a class="cb" href="#integrity" title="Integrity"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 19 6v6c0 4.4-3 7.6-7 9-4-1.4-7-4.6-7-9V6z"/><path d="m9 12 2 2 4-4"/></svg></a>
+  <a class="cb" href="#demo" title="Guided demo"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke="none"/></svg></a>
+  <div class="fill"></div>
+  <div class="stat "><div class="k">Versions<br>saved</div><div class="v num" data-count="15">15</div></div><div class="stat "><div class="k">Live<br>keys</div><div class="v num" data-count="9">9</div></div><div class="stat "><div class="k">Tree<br>nodes</div><div class="v num" data-count="49">49</div></div>
+  <div class="stat"><div class="k">Memory<br>saved</div><div class="v num">1.8×</div></div>
+  <div class="fill"></div>
+  <button class="cb" title="Search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></button>
+  <button class="cb" title="Undo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+  <button class="cb light" title="Redo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
+  <div class="av" style="width:46px;height:46px;border-radius:23px" title="Author: clerk_ali">CA</div>
+</header><section id="overview" class="hero">
+<aside class="dark reveal" style="grid-column:1;grid-row:1;padding:20px;display:flex;flex-direction:column;gap:16px">
+  <div class="seg" role="tablist"><button>Key</button><button class="on">Selected</button><button>v11</button></div>
+  <div class="disp" style="font:600 30px Oswald">25K-0799 : DS</div>
+  <div class="row" style="gap:0">
+    <div class="col fill" style="gap:4px"><span class="lbl">Value</span><span class="num" style="font-size:15px">66 → <b>96</b></span></div>
+    <div style="width:1px;height:38px;background:rgba(255,255,255,.18);margin:0 14px"></div>
+    <div class="col fill" style="gap:4px"><span class="lbl">Changed in</span><span style="font-size:15px">v3 · v11</span></div>
+  </div>
+  <div class="row"><span class="lbl fill">Tree depth</span><div class="track" style="width:110px"><i style="width:50%"></i></div><span class="lbl">2 / 4</span></div>
+  <div class="row"><div class="av l">NU</div><div class="col fill" style="gap:1px"><span class="lbl" style="font-size:10px;letter-spacing:.08em">LAST CHANGED BY</span><span style="font:600 12px Inter">NIGHT_USER · 23:48</span></div><button class="cb ghost sm"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3 4v5h5"/><path d="M12 8v4l3 2"/></svg></button></div>
+  <div class="row" style="gap:10px;align-items:stretch">
+    <div class="tile fill" style="height:120px"><div class="fillg" style="height:56%"></div><div class="lbl" style="position:relative;text-align:center;color:#3a3a40">Bucket</div><div class="num" style="position:relative;text-align:center;font:600 22px Inter;margin-top:20px">#10</div></div>
+    <div class="tile fill" style="height:120px"><div class="fillg" style="height:78%"></div><div class="lbl" style="position:relative;text-align:center;color:#3a3a40">Versions</div><div class="num" style="position:relative;text-align:center;font:600 22px Inter;margin-top:20px">2</div></div>
+  </div>
+  <div class="fill"></div>
+  <div class="row" style="gap:8px"><button class="btn ghost sm fill" style="justify-content:center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3 4v5h5"/><path d="M12 8v4l3 2"/></svg> History</button><button class="btn ghost sm fill" style="justify-content:center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg> Blame</button></div>
+</aside>
+<div style="grid-column:2;grid-row:1;display:flex;flex-direction:column;gap:14px" class="reveal d1">
+  <div class="row" style="justify-content:center;gap:10px">
+    <button class="btn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> Add key</button>
+    <button class="cb" title="Load sample class"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 21 8l-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></svg></button>
+    <button class="cb" title="Add 1,000 random keys"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="9" cy="9" r="1" fill="currentColor"/><circle cx="15" cy="15" r="1" fill="currentColor"/><circle cx="15" cy="9" r="1" fill="currentColor"/><circle cx="9" cy="15" r="1" fill="currentColor"/></svg></button>
+    <button class="cb" title="Edit"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg></button>
+    <button class="cb" title="Group changes (transaction)"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></button>
+    <div class="fill"></div>
+    <button class="cb light" title="Full screen"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+  </div>
+  <div class="stage glass">
+    <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;padding-top:44px">
+      <div class="lbl disp" style="letter-spacing:.3em;font:600 13px Oswald;color:#5f5f66">A DATABASE THAT NEVER FORGETS</div>
+      <div class="wordmark" style="margin-top:10px">ChronoDB</div>
+      <div class="float" style="margin-top:0;transform-origin:top center;filter:drop-shadow(0 26px 22px rgba(0,0,0,.18))"><div style="transform:scale(.78);transform-origin:top center;height:250px"><svg width="640" height="310" viewBox="0 0 640 310" aria-hidden="true"><line x1="300" y1="40" x2="150" y2="120" stroke="#18181b" stroke-width="2.2"/><line x1="150" y1="120" x2="80" y2="200" stroke="#18181b" stroke-width="2.2"/><line x1="150" y1="120" x2="220" y2="200" stroke="#18181b" stroke-width="2.2"/><line x1="300" y1="40" x2="450" y2="120" stroke="#9a9aa1" stroke-width="1.4"/><line x1="450" y1="120" x2="380" y2="200" stroke="#9a9aa1" stroke-width="1.4"/><line x1="450" y1="120" x2="520" y2="200" stroke="#9a9aa1" stroke-width="1.4"/><line x1="520" y1="200" x2="470" y2="270" stroke="#9a9aa1" stroke-width="1.4"/><line x1="520" y1="200" x2="570" y2="270" stroke="#9a9aa1" stroke-width="1.4"/><circle cx="300" cy="40" r="27" fill="#141416" stroke="#141416" stroke-width="1.4"/><text x="300" y="44" text-anchor="middle" font-family="Inter" font-weight="600" font-size="12" fill="#fff">0612</text><circle cx="150" cy="120" r="27" fill="#141416" stroke="#141416" stroke-width="1.4"/><text x="150" y="124" text-anchor="middle" font-family="Inter" font-weight="600" font-size="12" fill="#fff">0455</text><circle cx="80" cy="200" r="27" fill="#141416" stroke="#141416" stroke-width="1.4"/><text x="80" y="204" text-anchor="middle" font-family="Inter" font-weight="600" font-size="12" fill="#fff">0350</text><circle cx="220" cy="200" r="27" fill="#141416" stroke="#141416" stroke-width="1.4"/><text x="220" y="204" text-anchor="middle" font-family="Inter" font-weight="600" font-size="12" fill="#fff">0580</text><circle cx="450" cy="120" r="27" fill="rgba(255,255,255,.7)" stroke="#9a9aa1" stroke-width="1.4"/><text x="450" y="124" text-anchor="middle" font-family="Inter" font-weight="600" font-size="12" fill="#3a3a40">0799</text><circle cx="380" cy="200" r="27" fill="rgba(255,255,255,.7)" stroke="#9a9aa1" stroke-width="1.4"/><text x="380" y="204" text-anchor="middle" font-family="Inter" font-weight="600" font-size="12" fill="#3a3a40">0733</text><circle cx="520" cy="200" r="27" fill="rgba(255,255,255,.7)" stroke="#9a9aa1" stroke-width="1.4"/><text x="520" y="204" text-anchor="middle" font-family="Inter" font-weight="600" font-size="12" fill="#3a3a40">0901</text><circle cx="470" cy="270" r="27" fill="rgba(255,255,255,.7)" stroke="#9a9aa1" stroke-width="1.4"/><text x="470" y="274" text-anchor="middle" font-family="Inter" font-weight="600" font-size="12" fill="#3a3a40">0801</text><circle cx="570" cy="270" r="27" fill="rgba(255,255,255,.7)" stroke="#9a9aa1" stroke-width="1.4"/><text x="570" y="274" text-anchor="middle" font-family="Inter" font-weight="600" font-size="12" fill="#3a3a40">99k</text></svg></div></div>
+    </div>
+    <div style="position:absolute;left:28px;right:28px;bottom:22px" class="row">
+      <span class="lbl" style="width:24px">v0</span>
+      <div class="fill" style="position:relative;height:6px;border-radius:3px;background:rgba(17,17,19,.12)">
+        <div style="position:absolute;left:0;top:0;bottom:0;width:78.6%;border-radius:3px;background:#111113"></div><div style="position:absolute;left:0.00%;top:-4px;width:2px;height:14px;border-radius:1px;background:#111113"></div><div style="position:absolute;left:7.14%;top:-4px;width:2px;height:14px;border-radius:1px;background:#111113"></div><div style="position:absolute;left:14.29%;top:-4px;width:2px;height:14px;border-radius:1px;background:#111113"></div><div style="position:absolute;left:21.43%;top:-4px;width:2px;height:14px;border-radius:1px;background:#111113"></div><div style="position:absolute;left:28.57%;top:-4px;width:2px;height:14px;border-radius:1px;background:#111113"></div><div style="position:absolute;left:35.71%;top:-4px;width:2px;height:14px;border-radius:1px;background:#111113"></div><div style="position:absolute;left:42.86%;top:-4px;width:2px;height:14px;border-radius:1px;background:#111113"></div><div style="position:absolute;left:50.00%;top:-4px;width:2px;height:14px;border-radius:1px;background:#111113"></div><div style="position:absolute;left:57.14%;top:-4px;width:2px;height:14px;border-radius:1px;background:#111113"></div><div style="position:absolute;left:64.29%;top:-4px;width:2px;height:14px;border-radius:1px;background:#111113"></div><div style="position:absolute;left:71.43%;top:-4px;width:2px;height:14px;border-radius:1px;background:#111113"></div><div style="position:absolute;left:78.57%;top:-4px;width:2px;height:14px;border-radius:1px;background:#111113"></div><div style="position:absolute;left:85.71%;top:-4px;width:2px;height:14px;border-radius:1px;background:rgba(17,17,19,.25)"></div><div style="position:absolute;left:92.86%;top:-4px;width:2px;height:14px;border-radius:1px;background:rgba(17,17,19,.25)"></div><div style="position:absolute;left:100.00%;top:-4px;width:2px;height:14px;border-radius:1px;background:rgba(17,17,19,.25)"></div>
+        <div style="position:absolute;left:78.6%;top:-12px;width:30px;height:30px;margin-left:-15px;border-radius:15px;background:#111113;border:6px solid #fff;box-shadow:0 4px 14px rgba(0,0,0,.25)"></div>
+      </div>
+      <span class="lbl" style="width:40px;text-align:right">head</span>
+    </div>
+  </div>
+</div>
+<aside class="dark reveal d2" style="grid-column:3;grid-row:1/3;padding:18px 14px 14px;display:flex;flex-direction:column;gap:12px">
+  <div class="row between" style="padding:4px 8px 4px"><span class="disp" style="font:600 24px Oswald">Version list</span><button class="cb ghost sm"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button></div>
+  <div class="vcard col" style="gap:8px">
+    <div class="row between"><span class="disp" style="font:600 19px Oswald;white-space:nowrap">v11 · NIGHT_USER</span><span class="tag t-chg">1 change</span></div>
+    <span class="lbl">“fix typo” · 23:48</span>
+    <div class="row"><span class="lbl fill">new nodes</span><div class="track ltrack" style="width:110px"><i style="width:8%"></i></div><button class="btn sm">Restore</button></div>
+  </div><div class="vcard col" style="gap:8px">
+    <div class="row between"><span class="disp" style="font:600 19px Oswald;white-space:nowrap">v10 · PROF_KHAN</span><span class="tag t-chg">2 changes</span></div>
+    <span class="lbl">“re-checked marks” · 09:10</span>
+    <div class="row"><span class="lbl fill">new nodes</span><div class="track ltrack" style="width:110px"><i style="width:16%"></i></div><button class="btn sm">Restore</button></div>
+  </div><div class="vcard col" style="gap:8px">
+    <div class="row between"><span class="disp" style="font:600 19px Oswald;white-space:nowrap">v9 · CLERK_ALI</span><span class="tag t-chg">4 new</span></div>
+    <span class="lbl">“add 25k-0350” · 09:09</span>
+    <div class="row"><span class="lbl fill">new nodes</span><div class="track ltrack" style="width:110px"><i style="width:44%"></i></div><button class="btn sm">Restore</button></div>
+  </div><div class="vcard col" style="gap:8px">
+    <div class="row between"><span class="disp" style="font:600 19px Oswald;white-space:nowrap">v8 · CLERK_ALI</span><span class="tag t-chg">tagged</span></div>
+    <span class="lbl">tag: marks-entered · 09:08</span>
+    <div class="row"><span class="lbl fill">new nodes</span><div class="track ltrack" style="width:110px"><i style="width:30%"></i></div><button class="btn sm">Restore</button></div>
+  </div>
+  <div class="fill"></div>
+  <button class="btn ghost" style="justify-content:center">All 15 versions <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+</aside>
+<div style="grid-column:1/3;grid-row:2;display:grid;grid-template-columns:300px minmax(0,1fr) minmax(0,1fr) 260px;gap:16px" class="reveal d3">
+  <a href="#hood" class="dark" style="text-decoration:none;color:var(--on);padding:18px;display:flex;flex-direction:column;position:relative;overflow:hidden">
+    <span class="disp" style="font:600 26px Oswald;position:relative;z-index:1">Tree view</span>
+    <span class="lbl" style="position:relative;z-index:1">4 new · 5 shared</span>
+    <svg width="260" height="150" viewBox="0 0 260 150" style="position:absolute;right:-6px;bottom:-4px;opacity:.95" aria-hidden="true">
+      <g stroke="rgba(255,255,255,.35)" stroke-width="1.2"><line x1="130" y1="22" x2="66" y2="66"/><line x1="130" y1="22" x2="196" y2="66"/><line x1="66" y1="66" x2="34" y2="110"/><line x1="66" y1="66" x2="98" y2="110"/><line x1="196" y1="66" x2="166" y2="110"/><line x1="196" y1="66" x2="226" y2="110"/></g>
+      <g stroke="#f2f2f3" stroke-width="2"><line x1="130" y1="22" x2="66" y2="66"/><line x1="66" y1="66" x2="34" y2="110"/><line x1="66" y1="66" x2="98" y2="110"/></g>
+      <circle cx="130" cy="22" r="11" fill="#f2f2f3"/><circle cx="66" cy="66" r="11" fill="#f2f2f3"/><circle cx="34" cy="110" r="11" fill="#f2f2f3"/><circle cx="98" cy="110" r="11" fill="#f2f2f3"/>
+      <circle cx="196" cy="66" r="11" fill="none" stroke="rgba(255,255,255,.5)"/><circle cx="166" cy="110" r="11" fill="none" stroke="rgba(255,255,255,.5)"/><circle cx="226" cy="110" r="11" fill="none" stroke="rgba(255,255,255,.5)"/>
+    </svg>
+  </a>
+  <div class="col" style="gap:16px">
+    <div class="glass row" style="flex:1;padding:16px 18px;border-radius:26px;gap:18px">
+      <div class="col fill" style="gap:8px"><span style="font:600 14px Inter;white-space:nowrap">Memory saved</span><span class="lbl">vs full copy</span><div class="track ltrack"><i style="width:56%"></i></div></div>
+      <div class="num" style="font:500 40px Inter;letter-spacing:-.03em">1.8×</div>
+    </div>
+    <div class="glass row" style="flex:1;padding:16px 18px;border-radius:26px;gap:18px">
+      <div class="col fill" style="gap:8px"><span style="font:600 14px Inter;white-space:nowrap">Undo</span><span class="lbl">O(1), 0 nodes</span></div>
+      <button class="cb sm"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button><button class="cb sm light"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
+    </div>
+  </div>
+  <div class="glass col" style="padding:16px 18px;border-radius:26px;gap:8px">
+    <div class="row between"><span style="font:600 14px Inter;white-space:nowrap">Hash table</span><span class="lbl">16 buckets</span></div>
+    <div class="bars lbars" style="height:120px"><span style="height:48px;"></span><span style="height:6px;opacity:.25"></span><span style="height:96px;"></span><span style="height:6px;opacity:.25"></span><span style="height:6px;opacity:.25"></span><span style="height:6px;opacity:.25"></span><span style="height:96px;"></span><span style="height:6px;opacity:.25"></span><span style="height:6px;opacity:.25"></span><span style="height:48px;"></span><span style="height:48px;"></span><span style="height:48px;"></span><span style="height:6px;opacity:.25"></span><span style="height:6px;opacity:.25"></span><span style="height:6px;opacity:.25"></span><span style="height:48px;"></span></div>
+    <div class="row between lbl"><span>0</span><span>load 0.56</span><span>15</span></div>
+  </div>
+  <a href="#integrity" class="dark" style="text-decoration:none;color:var(--on);padding:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center">
+    <div style="width:74px;height:74px;border-radius:37px;background:rgba(255,255,255,.1);display:flex;align-items:center;justify-content:center"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 19 6v6c0 4.4-3 7.6-7 9-4-1.4-7-4.6-7-9V6z"/><path d="m9 12 2 2 4-4"/></svg></div>
+    <span class="disp" style="font:600 24px Oswald">Integrity</span>
+    <span class="lbl">12 versions sealed</span>
+  </a>
+</div></section>
+<section id="time" class="sec"><div class="sec-h reveal"><div><div class="n">02 · TIME TRAVEL</div><h2>Every version, any time</h2></div><div class="row"><button class="btn light"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg> Jump to a time</button><button class="btn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h14l-3.5-3.5M20 16H6l3.5 3.5"/></svg> Compare</button></div></div>
+<div style="display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px">
+  <div class="glass reveal d1" style="padding:22px">
+    <div class="row between"><div class="row"><span style="font:600 17px Inter">Viewing</span><span class="disp" style="font:600 26px Oswald">v8</span><span class="chip"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12V4h8l9 9-8 8z"/><circle cx="7.5" cy="8" r="1.3" fill="currentColor"/></svg> marks-entered</span></div><span class="lbl">clerk_ali · 09:08</span></div>
+    <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:16px"><div class="inset" style="padding:16px;border-radius:20px"><div class="lbl">25k-0455 : DS</div><div class="num" style="font:500 30px Inter;letter-spacing:-.03em;margin-top:6px">59</div></div><div class="inset" style="padding:16px;border-radius:20px"><div class="lbl">25k-0580 : DS</div><div class="num" style="font:500 30px Inter;letter-spacing:-.03em;margin-top:6px">91</div></div><div class="inset" style="padding:16px;border-radius:20px"><div class="lbl">25k-0612 : DS</div><div class="num" style="font:500 30px Inter;letter-spacing:-.03em;margin-top:6px">84</div></div><div class="inset" style="padding:16px;border-radius:20px"><div class="lbl">25k-0733 : DS</div><div class="num" style="font:500 30px Inter;letter-spacing:-.03em;margin-top:6px">72</div></div><div class="dark" style="padding:16px;border-radius:20px"><div class="lbl">25k-0799 : DS</div><div class="num" style="font:500 30px Inter;letter-spacing:-.03em;margin-top:6px">66</div></div><div class="inset" style="padding:16px;border-radius:20px"><div class="lbl">25k-0801 : DS</div><div class="num" style="font:500 30px Inter;letter-spacing:-.03em;margin-top:6px">78</div></div><div class="inset" style="padding:16px;border-radius:20px"><div class="lbl">25k-0901 : DS</div><div class="num" style="font:500 30px Inter;letter-spacing:-.03em;margin-top:6px">88</div></div><div class="inset" style="padding:16px;border-radius:20px"><div class="lbl">99k-0000 : DS</div><div class="num" style="font:500 30px Inter;letter-spacing:-.03em;margin-top:6px">50</div></div></div>
+  </div>
+  <div class="dark reveal d2" style="padding:22px;display:flex;flex-direction:column;gap:14px">
+    <div class="row between"><span class="disp" style="font:600 24px Oswald">Jump to a time</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></div>
+    <div class="row" style="flex-wrap:wrap;gap:8px" id="times"><button class="chip">09:00</button><button class="chip">09:05</button><button class="chip on">18:00</button><button class="chip">23:59</button></div>
+    <div class="row" style="gap:6px;margin-top:6px" id="bsDots"><span title="v1" style="flex:1;height:10px;border-radius:5px;background:rgba(255,255,255,0.14)"></span><span title="v2" style="flex:1;height:10px;border-radius:5px;background:rgba(255,255,255,0.14)"></span><span title="v3" style="flex:1;height:10px;border-radius:5px;background:rgba(255,255,255,0.14)"></span><span title="v4" style="flex:1;height:10px;border-radius:5px;background:rgba(255,255,255,0.14)"></span><span title="v5" style="flex:1;height:10px;border-radius:5px;background:rgba(255,255,255,0.14)"></span><span title="v6" style="flex:1;height:10px;border-radius:5px;background:rgba(255,255,255,0.45)"></span><span title="v7" style="flex:1;height:10px;border-radius:5px;background:rgba(255,255,255,0.14)"></span><span title="v8" style="flex:1;height:10px;border-radius:5px;background:rgba(255,255,255,0.14)"></span><span title="v9" style="flex:1;height:10px;border-radius:5px;background:rgba(255,255,255,0.45)"></span><span title="v10" style="flex:1;height:10px;border-radius:5px;background:rgba(255,255,255,0.9)"></span><span title="v11" style="flex:1;height:10px;border-radius:5px;background:rgba(255,255,255,0.14)"></span></div>
+    <div class="row between lbl"><span>v1</span><span>mid → v6 → v9 → v10</span><span>v11</span></div>
+    <div class="fill"></div>
+    <div class="row" style="align-items:flex-end;gap:14px"><span class="num" id="tAns" style="font:500 64px/1 Inter;letter-spacing:-.04em">v10</span><div class="col" style="gap:3px;padding-bottom:6px"><span class="lbl" id="tTxt">latest version at 18:00</span><span class="lbl" id="tSteps">found in 3 steps · binary search</span></div></div>
+  </div>
+  <div class="glass reveal d1" style="padding:22px">
+    <div class="row between"><span style="font:600 17px Inter">What changed</span><div class="row"><span class="chip on">v8</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg><span class="chip on">v11</span></div></div>
+    <div class="col" style="margin-top:12px;gap:6px"><div class="row inset" style="height:46px;padding:0 14px;border-radius:16px"><span class="tag t-new" style="width:70px;text-align:center">added</span><span class="fill" style="font-weight:600;font-size:14px">25k-0350</span><span class="num lbl" style="font-size:14px">61</span></div><div class="row inset" style="height:46px;padding:0 14px;border-radius:16px"><span class="tag t-chg" style="width:70px;text-align:center">changed</span><span class="fill" style="font-weight:600;font-size:14px">25k-0455</span><span class="num lbl" style="font-size:14px">59 → 64</span></div><div class="row inset" style="height:46px;padding:0 14px;border-radius:16px"><span class="tag t-chg" style="width:70px;text-align:center">changed</span><span class="fill" style="font-weight:600;font-size:14px">25k-0799</span><span class="num lbl" style="font-size:14px">66 → 96</span></div><div class="row inset" style="height:46px;padding:0 14px;border-radius:16px"><span class="tag t-chg" style="width:70px;text-align:center">changed</span><span class="fill" style="font-weight:600;font-size:14px">99k-0000</span><span class="num lbl" style="font-size:14px">50 → 0</span></div></div>
+  </div>
+  <div class="glass reveal d2" style="padding:22px">
+    <div class="row between"><span style="font:600 17px Inter">Key timeline</span><span class="chip on">25k-0799</span></div>
+    <div class="row" style="margin-top:26px;gap:0;align-items:flex-start">
+      <div class="col" style="align-items:center;gap:6px;width:90px"><span style="width:16px;height:16px;border-radius:8px;background:#9a9aa1"></span><span class="num" style="font:500 22px Inter">66</span><span class="lbl">v3 · clerk_ali</span></div><div class="fill" style="height:2px;background:rgba(17,17,19,.2);margin-top:7px"></div><div class="col" style="align-items:center;gap:6px;width:90px"><span style="width:16px;height:16px;border-radius:8px;background:#111113"></span><span class="num" style="font:500 22px Inter">96</span><span class="lbl">v11 · night_user</span></div><div class="fill" style="height:2px;background:rgba(17,17,19,.2);margin-top:7px"></div><div class="col" style="align-items:center;gap:6px;width:90px"><span style="width:16px;height:16px;border-radius:8px;border:2px dashed #6b6b73"></span><span class="num" style="font:500 22px Inter">66</span><span class="lbl">v12 · undo</span></div>
+    </div>
+    <div class="row" style="margin-top:22px"><button class="btn sm"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3 4v5h5"/><path d="M12 8v4l3 2"/></svg> Full history</button><button class="btn sm light"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg> Blame</button><div class="fill"></div><button class="btn sm light">Restore v10</button></div>
+  </div>
+</div></section>
+<section id="hood" class="sec"><div class="sec-h reveal"><div><div class="n">03 · UNDER THE HOOD</div><h2>See the data structures</h2></div><div class="row"><div class="seg light-seg"><button>v8</button><button class="on">v9 vs v8</button><button>head</button></div></div></div>
+<div style="display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px">
+  <div class="dark reveal d1" style="padding:22px;display:flex;flex-direction:column;gap:12px">
+    <div class="row between"><div class="row"><span class="disp" style="font:600 26px Oswald">Persistent AVL tree</span><span class="chip" id="treeVer">v8</span></div>
+      <div class="row lbl" style="gap:16px"><span class="row" style="gap:6px"><i style="width:12px;height:12px;border-radius:6px;background:#f2f2f3"></i>new</span><span class="row" style="gap:6px"><i style="width:12px;height:12px;border-radius:6px;border:1.5px solid rgba(255,255,255,.4)"></i>shared</span></div></div>
+    <div id="tree" style="position:relative;height:330px;margin:4px 10px"></div>
+    <div class="inset row" style="padding:12px 16px;border-radius:24px;gap:16px">
+      <div class="col" style="gap:3px;width:290px"><span class="lbl" id="stepN">step 1 of 10</span><span style="font:600 15px Inter" id="stepT">Ready to insert 25k-0350</span></div>
+      <div class="fill"><div class="track"><i id="stepBar" style="width:0%"></i></div></div>
+      <button class="cb ghost" id="bPrev"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6v12"/><path d="M18 6 9.5 12 18 18z" fill="currentColor" stroke="none"/></svg></button>
+      <button class="cb" id="bPlay" style="background:#f2f2f3;color:#111;width:56px;height:56px;border-radius:28px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke="none"/></svg></button>
+      <button class="cb ghost" id="bNext"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6v12"/><path d="M6 6l8.5 6L6 18z" fill="currentColor" stroke="none"/></svg></button>
+    </div>
+  </div>
+  <div class="col" style="gap:16px">
+    <div class="glass reveal d2" style="padding:20px;display:flex;flex-direction:column;gap:10px">
+      <span style="font:600 17px Inter">Try an insert</span>
+      <div class="row inset" style="height:50px;padding:0 6px 0 16px;border-radius:25px"><span class="fill" style="font-weight:600;font-size:14px">25k-0350</span><span class="lbl" style="margin-right:6px">LL rotation</span><button class="cb sm"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke="none"/></svg></button></div><div class="row inset" style="height:50px;padding:0 6px 0 16px;border-radius:25px"><span class="fill" style="font-weight:600;font-size:14px">25k-0999</span><span class="lbl" style="margin-right:6px">no rotation</span><button class="cb sm"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke="none"/></svg></button></div><div class="row inset" style="height:50px;padding:0 6px 0 16px;border-radius:25px"><span class="fill" style="font-weight:600;font-size:14px">25k-0700</span><span class="lbl" style="margin-right:6px">LR rotation</span><button class="cb sm"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke="none"/></svg></button></div>
+      <button class="btn" style="justify-content:center;margin-top:4px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="9" cy="9" r="1" fill="currentColor"/><circle cx="15" cy="15" r="1" fill="currentColor"/><circle cx="15" cy="9" r="1" fill="currentColor"/><circle cx="9" cy="15" r="1" fill="currentColor"/></svg> Random key</button>
+    </div>
+    <div class="glass reveal d3" style="padding:20px;display:flex;flex-direction:column;gap:10px">
+      <div class="row between"><span style="font:600 17px Inter">Memory</span><div class="seg light-seg" style="padding:3px" id="mseg"><button>live</button><button>1k</button><button>10k</button><button class="on">100k</button></div></div>
+      <div class="row" style="align-items:flex-end;gap:10px"><span class="num" id="mRatio" style="font:500 52px/1 Inter;letter-spacing:-.04em">2,280×</span><span class="lbl" style="padding-bottom:6px">less than copying</span></div>
+      <div class="col" style="gap:5px"><div class="row between lbl"><span>path copying</span><span id="mA">1.6 M nodes</span></div><div class="track ltrack"><i id="mBarA" style="width:2%"></i></div></div>
+      <div class="col" style="gap:5px"><div class="row between lbl"><span>copy everything</span><span id="mB">3.7 B nodes</span></div><div class="track ltrack"><i style="width:100%;background:linear-gradient(90deg,#6b6b73,#a1a1aa)"></i></div></div>
+    </div>
+  </div>
+</div></section>
+<section id="integrity" class="sec"><div class="sec-h reveal"><div><div class="n">04 · INTEGRITY</div><h2>History you can trust</h2></div><div class="row"><button class="btn light"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg> 12 versions sealed</button></div></div>
+<div style="display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px">
+  <div class="glass reveal d1" style="padding:22px">
+    <div class="row between"><span style="font:600 17px Inter">Seal chain</span><span class="lbl">each seal includes the one before it</span></div>
+    <div id="chain" style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin-top:16px"><div class="blk wait" data-v="0"><div class="row between"><span class="disp" style="font:600 22px Oswald">v0</span><span class="st lbl"></span></div><div class="lbl">system</div><div class="lbl" style="font-family:ui-monospace,Menlo,monospace;margin-top:4px">seal 000061…</div></div><div class="blk wait" data-v="1"><div class="row between"><span class="disp" style="font:600 22px Oswald">v1</span><span class="st lbl"></span></div><div class="lbl">clerk_ali</div><div class="lbl" style="font-family:ui-monospace,Menlo,monospace;margin-top:4px">seal 377a12…</div></div><div class="blk wait" data-v="2"><div class="row between"><span class="disp" style="font:600 22px Oswald">v2</span><span class="st lbl"></span></div><div class="lbl">clerk_ali</div><div class="lbl" style="font-family:ui-monospace,Menlo,monospace;margin-top:4px">seal 6ef3c3…</div></div><div class="blk wait" data-v="3"><div class="row between"><span class="disp" style="font:600 22px Oswald">v3</span><span class="st lbl"></span></div><div class="lbl">clerk_ali</div><div class="lbl" style="font-family:ui-monospace,Menlo,monospace;margin-top:4px">seal a66d74…</div></div><div class="blk wait" data-v="4"><div class="row between"><span class="disp" style="font:600 22px Oswald">v4</span><span class="st lbl"></span></div><div class="lbl">clerk_ali</div><div class="lbl" style="font-family:ui-monospace,Menlo,monospace;margin-top:4px">seal dde725…</div></div><div class="blk wait" data-v="5"><div class="row between"><span class="disp" style="font:600 22px Oswald">v5</span><span class="st lbl"></span></div><div class="lbl">clerk_ali</div><div class="lbl" style="font-family:ui-monospace,Menlo,monospace;margin-top:4px">seal 1560d6…</div></div><div class="blk wait" data-v="6"><div class="row between"><span class="disp" style="font:600 22px Oswald">v6</span><span class="st lbl"></span></div><div class="lbl">clerk_ali</div><div class="lbl" style="font-family:ui-monospace,Menlo,monospace;margin-top:4px">seal 4cda87…</div></div><div class="blk wait" data-v="7"><div class="row between"><span class="disp" style="font:600 22px Oswald">v7</span><span class="st lbl"></span></div><div class="lbl">clerk_ali</div><div class="lbl" style="font-family:ui-monospace,Menlo,monospace;margin-top:4px">seal 845438…</div></div><div class="blk wait" data-v="8"><div class="row between"><span class="disp" style="font:600 22px Oswald">v8</span><span class="st lbl"></span></div><div class="lbl">clerk_ali</div><div class="lbl" style="font-family:ui-monospace,Menlo,monospace;margin-top:4px">seal bbcde9…</div></div><div class="blk wait" data-v="9"><div class="row between"><span class="disp" style="font:600 22px Oswald">v9</span><span class="st lbl"></span></div><div class="lbl">clerk_ali</div><div class="lbl" style="font-family:ui-monospace,Menlo,monospace;margin-top:4px">seal f3479a…</div></div><div class="blk wait" data-v="10"><div class="row between"><span class="disp" style="font:600 22px Oswald">v10</span><span class="st lbl"></span></div><div class="lbl">prof_khan</div><div class="lbl" style="font-family:ui-monospace,Menlo,monospace;margin-top:4px">seal 2ac14b…</div></div><div class="blk wait" data-v="11"><div class="row between"><span class="disp" style="font:600 22px Oswald">v11</span><span class="st lbl"></span></div><div class="lbl">night_user</div><div class="lbl" style="font-family:ui-monospace,Menlo,monospace;margin-top:4px">seal 623afc…</div></div></div>
+    <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:16px">
+      <div class="inset" style="padding:14px"><div class="row"><span class="cb sm"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5.5" r="2.3"/><circle cx="6" cy="17.5" r="2.3"/><circle cx="18" cy="17.5" r="2.3"/><path d="M10.8 7.5 7.2 15.4M13.2 7.5l3.6 7.9"/></svg></span><b style="font-size:14px">Node hash</b></div><div class="lbl" style="font-family:ui-monospace,Menlo,monospace;margin-top:8px">H(key, value, left, right)</div></div>
+      <div class="inset" style="padding:14px"><div class="row"><span class="cb sm"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></span><b style="font-size:14px">Version seal</b></div><div class="lbl" style="font-family:ui-monospace,Menlo,monospace;margin-top:8px">H(prev seal, root, author, msg, time)</div></div>
+      <div class="inset" style="padding:14px"><div class="row"><span class="cb sm"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9h14M5 15h14M10 4 8 20M16 4l-2 16"/></svg></span><b style="font-size:14px">Checked once</b></div><div class="lbl" style="font-family:ui-monospace,Menlo,monospace;margin-top:8px">O(versions + unique nodes)</div></div>
+    </div>
+  </div>
+  <div class="dark reveal d2" style="padding:24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center">
+    <div style="width:96px;height:96px;border-radius:48px;background:rgba(255,255,255,.1);display:flex;align-items:center;justify-content:center"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 19 6v6c0 4.4-3 7.6-7 9-4-1.4-7-4.6-7-9V6z"/><path d="m9 12 2 2 4-4"/></svg></div>
+    <span class="disp" id="vTitle" style="font:600 30px Oswald">Not verified</span>
+    <span class="lbl" id="vText">Recompute every hash and seal.</span>
+    <button class="btn" id="bVerify" style="background:#f2f2f3;color:#111;width:100%;justify-content:center;height:52px;border-radius:26px;margin-top:8px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 19 6v6c0 4.4-3 7.6-7 9-4-1.4-7-4.6-7-9V6z"/><path d="m9 12 2 2 4-4"/></svg> Verify whole history</button>
+    <button class="btn ghost" id="bForge" style="width:100%;justify-content:center"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 3 5 14h6l-1 7 8-11h-6z"/></svg> Forge v3 · demo only</button>
+  </div>
+</div></section>
+<section id="demo" class="sec"><div class="sec-h reveal"><div><div class="n">05 · GUIDED DEMO</div><h2>Who changed the mark?</h2></div><div class="row"><button class="btn light"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg> Exit demo</button></div></div>
+<div style="display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px">
+  <div class="dark reveal d1" style="padding:40px;min-height:420px;display:flex;flex-direction:column">
+    <div class="row between"><span class="lbl" id="dNum" style="font-size:14px">scene 01 / 08</span><span class="chip" id="dWho">presenter · Hamza</span></div>
+    <div class="disp" id="dTitle" style="font:700 76px/1 Oswald;margin-top:28px">The class</div>
+    <div id="dText" style="font-size:20px;color:var(--onm);margin-top:16px;max-width:620px;line-height:1.5">A clerk enters eight marks. Every save is a new version.</div>
+    <div class="fill"></div>
+    <div class="row" id="dFx" style="gap:12px;margin-top:26px"></div>
+    <div class="row" style="gap:16px;margin-top:26px">
+      <button class="cb ghost" id="dPrev" style="width:58px;height:58px;border-radius:29px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6v12"/><path d="M18 6 9.5 12 18 18z" fill="currentColor" stroke="none"/></svg></button>
+      <button class="cb" id="dPlay" style="background:#f2f2f3;color:#111;width:72px;height:72px;border-radius:36px"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke="none"/></svg></button>
+      <button class="cb ghost" id="dNext" style="width:58px;height:58px;border-radius:29px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6v12"/><path d="M6 6l8.5 6L6 18z" fill="currentColor" stroke="none"/></svg></button>
+      <div class="fill"><div class="track"><i id="dBar" style="width:12.5%"></i></div></div>
+    </div>
+  </div>
+  <div class="glass reveal d2" style="padding:18px;display:flex;flex-direction:column;gap:2px">
+    <div class="row between" style="padding:4px 8px 12px"><span class="disp" style="font:600 24px Oswald">Story</span><span class="lbl">Who changed the mark?</span></div>
+    <button class="row scn" data-i="0" style="height:50px;border:none;border-radius:25px;padding:0 8px;gap:12px;background:transparent;cursor:pointer;font:500 14px Inter;color:inherit;text-align:left"><span class="sn" style="width:34px;height:34px;border-radius:17px;display:flex;align-items:center;justify-content:center;font:600 12px Inter;background:rgba(17,17,19,.08)">01</span>The class</button><button class="row scn" data-i="1" style="height:50px;border:none;border-radius:25px;padding:0 8px;gap:12px;background:transparent;cursor:pointer;font:500 14px Inter;color:inherit;text-align:left"><span class="sn" style="width:34px;height:34px;border-radius:17px;display:flex;align-items:center;justify-content:center;font:600 12px Inter;background:rgba(17,17,19,.08)">02</span>Path copying</button><button class="row scn" data-i="2" style="height:50px;border:none;border-radius:25px;padding:0 8px;gap:12px;background:transparent;cursor:pointer;font:500 14px Inter;color:inherit;text-align:left"><span class="sn" style="width:34px;height:34px;border-radius:17px;display:flex;align-items:center;justify-content:center;font:600 12px Inter;background:rgba(17,17,19,.08)">03</span>A proper correction</button><button class="row scn" data-i="3" style="height:50px;border:none;border-radius:25px;padding:0 8px;gap:12px;background:transparent;cursor:pointer;font:500 14px Inter;color:inherit;text-align:left"><span class="sn" style="width:34px;height:34px;border-radius:17px;display:flex;align-items:center;justify-content:center;font:600 12px Inter;background:rgba(17,17,19,.08)">04</span>The incident</button><button class="row scn" data-i="4" style="height:50px;border:none;border-radius:25px;padding:0 8px;gap:12px;background:transparent;cursor:pointer;font:500 14px Inter;color:inherit;text-align:left"><span class="sn" style="width:34px;height:34px;border-radius:17px;display:flex;align-items:center;justify-content:center;font:600 12px Inter;background:rgba(17,17,19,.08)">05</span>The investigation</button><button class="row scn" data-i="5" style="height:50px;border:none;border-radius:25px;padding:0 8px;gap:12px;background:transparent;cursor:pointer;font:500 14px Inter;color:inherit;text-align:left"><span class="sn" style="width:34px;height:34px;border-radius:17px;display:flex;align-items:center;justify-content:center;font:600 12px Inter;background:rgba(17,17,19,.08)">06</span>The proof</button><button class="row scn" data-i="6" style="height:50px;border:none;border-radius:25px;padding:0 8px;gap:12px;background:transparent;cursor:pointer;font:500 14px Inter;color:inherit;text-align:left"><span class="sn" style="width:34px;height:34px;border-radius:17px;display:flex;align-items:center;justify-content:center;font:600 12px Inter;background:rgba(17,17,19,.08)">07</span>The fix</button><button class="row scn" data-i="7" style="height:50px;border:none;border-radius:25px;padding:0 8px;gap:12px;background:transparent;cursor:pointer;font:500 14px Inter;color:inherit;text-align:left"><span class="sn" style="width:34px;height:34px;border-radius:17px;display:flex;align-items:center;justify-content:center;font:600 12px Inter;background:rgba(17,17,19,.08)">08</span>The numbers</button>
+  </div>
+</div></section>
+<footer class="reveal"><span class="chip">Hamza Safdar · 25k-0801</span><span class="chip">Shivam Kumar · 25k-0580</span><span class="chip">M. Farhan Abid · 25k-0799</span><span class="chip">Data Structures · FAST-NUCES Karachi</span></footer></div><script>
+const STATIC = location.search.includes('static');
+// reveal on scroll
+const io = new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.12});
+document.querySelectorAll('.reveal').forEach(el=>STATIC?el.classList.add('in'):io.observe(el));
+if(STATIC){document.querySelectorAll('.reveal').forEach(el=>{el.style.transition='none'})}
+// count up
+document.querySelectorAll('[data-count]').forEach(el=>{const t=+el.dataset.count;if(STATIC)return;let s=null;const f=ts=>{s=s||ts;const p=Math.min(1,(ts-s)/1100);el.textContent=Math.round(t*(1-Math.pow(1-p,3)));if(p<1)requestAnimationFrame(f)};requestAnimationFrame(f)});
+// time chips
+const TT={'09:00':['—','no version before 09:01','3 steps · binary search'],'09:05':['v5','latest version at 09:05','4 steps · binary search'],'18:00':['v10','latest version at 18:00','3 steps · binary search'],'23:59':['v11','latest version at 23:59','4 steps · binary search']};
+document.querySelectorAll('#times .chip').forEach(c=>c.onclick=()=>{document.querySelectorAll('#times .chip').forEach(x=>x.classList.remove('on'));c.classList.add('on');const r=TT[c.textContent];tAns.textContent=r[0];tTxt.textContent=r[1];tSteps.textContent='found in '+r[2]});
+// memory
+const MM={live:['1.8×','49 nodes','90 nodes',56],'1k':['38×','9,389 nodes','362,581 nodes',3],'10k':['287×','127,472 nodes','36.6 M nodes',1],'100k':['2,280×','1.6 M nodes','3.7 B nodes',.4]};
+document.querySelectorAll('#mseg button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#mseg button').forEach(x=>x.classList.remove('on'));b.classList.add('on');const m=MM[b.textContent];mRatio.textContent=m[0];mA.textContent=m[1];mB.textContent=m[2];mBarA.style.width=Math.max(2,m[3])+'%'});
+// tree
+const V8=[['0455',1,2,'0580'],['0580',2,1,'0612'],['0612',3,0,null],['0733',4,2,'0799'],['0799',5,1,'0612'],['0801',6,3,'0901'],['0901',7,2,'0799'],['99k',8,3,'0901']];
+const V9=[['0350',0,2,'0455'],['0455',1,1,'0612'],['0580',2,2,'0455'],['0612',3,0,null],['0733',4,2,'0799'],['0799',5,1,'0612'],['0801',6,3,'0901'],['0901',7,2,'0799'],['99k',8,3,'0901']];
+const ST=[['Ready to insert 25k-0350',null],['At 0612: smaller, go left','0612'],['At 0580: smaller, go left','0580'],['At 0455: smaller, go left','0455'],['Create the new leaf 0350','0350'],['Copy 0455 with its new child','0455'],['Copy 0580 (height grows)','0580'],['Balance factor +2 at 0580','0580'],['LL rotation: new nodes, old ones untouched','0455'],['Copy the root: v9 = 4 new, 5 shared','0612']];
+let step=0,timer=null;
+function render(){
+  const el=document.getElementById('tree');const W=el.clientWidth||800,H=330;
+  let lay,nw={};
+  if(step>=8){lay=V9;nw={'0350':1,'0455':1,'0580':1};if(step>=9)nw['0612']=1}
+  else{lay=V8.slice();if(step>=4){lay=[['0350',0,3,'0455']].concat(lay);nw['0350']=1}if(step>=5)nw['0455']=1;if(step>=6)nw['0580']=1}
+  const px=s=>40+s*((W-80)/8),py=d=>34+d*86;const by={};lay.forEach(n=>by[n[0]]=n);
+  const keep=new Set();
+  lay.forEach(n=>{let d=el.querySelector('[data-k="'+n[0]+'"]');if(!d){d=document.createElement('div');d.dataset.k=n[0];d.className='node';d.textContent=n[0];d.style.left=px(n[1])+'px';d.style.top=(py(n[2])+40)+'px';el.appendChild(d)}
+    d.className='node '+(nw[n[0]]?'new':'shared')+(ST[step][1]===n[0]?(step===7?' bad':' cur'):'');d.style.left=px(n[1])+'px';d.style.top=py(n[2])+'px';keep.add(n[0])});
+  el.querySelectorAll('.node').forEach(d=>{if(!keep.has(d.dataset.k))d.remove()});
+  el.querySelectorAll('.edge').forEach(e=>e.remove());
+  lay.forEach(n=>{if(!n[3]||!by[n[3]])return;const p=by[n[3]];const x1=px(p[1]),y1=py(p[2]),x2=px(n[1]),y2=py(n[2]);const e=document.createElement('div');
+    e.className='edge'+(nw[n[0]]&&nw[n[3]]?' new':'');e.style.left=x1+'px';e.style.top=y1+'px';e.style.width=Math.hypot(x2-x1,y2-y1)+'px';e.style.transform='rotate('+Math.atan2(y2-y1,x2-x1)+'rad)';el.prepend(e)});
+  stepN.textContent='step '+(step+1)+' of '+ST.length;stepT.textContent=ST[step][0];stepBar.style.width=(100*step/(ST.length-1))+'%';treeVer.textContent=step>=9?'v9':'v8 → v9';
+}
+function play(on){clearInterval(timer);timer=null;if(on){timer=setInterval(()=>{if(step>=ST.length-1){play(false);return}step++;render()},1100)}bPlay.innerHTML=on?'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 5v14M16 5v14"/></svg>':'<svg width="20" height="20" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg>'}
+bNext.onclick=()=>{play(false);step=Math.min(ST.length-1,step+1);render()};bPrev.onclick=()=>{play(false);step=Math.max(0,step-1);render()};
+bPlay.onclick=()=>{if(!timer&&step>=ST.length-1)step=0;play(!timer);render()};
+if(STATIC){step=8}
+render();window.addEventListener('resize',render);
+// integrity
+let forged=false;
+function resetChain(){document.querySelectorAll('#chain .blk').forEach(b=>{b.className='blk wait';b.querySelector('.st').textContent=''})}
+bForge.onclick=()=>{forged=!forged;resetChain();bForge.lastChild.textContent=forged?' Undo the forgery':' Forge v3 · demo only';vTitle.textContent=forged?'v3 edited?':'Not verified';vText.textContent='Press verify to check every seal.'};
+bVerify.onclick=()=>{resetChain();let i=0;const bl=[...document.querySelectorAll('#chain .blk')];vTitle.textContent='Verifying…';
+  const t=setInterval(()=>{bl.forEach(b=>b.classList.remove('scan'));const b=bl[i];
+    if(forged&&i===3){b.className='blk bad';b.querySelector('.st').textContent='forged';vTitle.textContent='v3 was forged';vText.textContent='Its seal no longer matches its contents.';clearInterval(t);return}
+    b.className='blk ok scan';b.querySelector('.st').textContent='✓';i++;if(i>=bl.length){clearInterval(t);bl[11].classList.remove('scan');vTitle.textContent='All 12 intact';vText.textContent='Every seal matches.'}},170)};
+if(STATIC){forged=true;document.querySelectorAll('#chain .blk').forEach((b,i)=>{if(i<3){b.className='blk ok';b.querySelector('.st').textContent='✓'}if(i===3){b.className='blk bad';b.querySelector('.st').textContent='forged'}});vTitle.textContent='v3 was forged';vText.textContent='Its seal no longer matches its contents.'}
+// demo
+const SC=[["The class", "Hamza", "A clerk enters eight marks. Every save is a new version."], ["Path copying", "Hamza", "One insert copies only the path; a rotation uses new nodes."], ["A proper correction", "Shivam", "Two marks fixed together as one version; a cancelled change moves nothing."], ["The incident", "Shivam", "At 23:47 a mark jumps from 66 to 96: \u201cfix typo\u201d."], ["The investigation", "Shivam", "What changed, its history, who did it, and the mark at 18:00."], ["The proof", "Farhan", "Verify passes. Forge an old version. Verify names it."], ["The fix", "Farhan", "Undo restores the honest mark with zero new nodes."], ["The numbers", "All", "2,280\u00d7 less memory than copying, at 100,000 operations."]];const FX=[["8 marks entered", "v1 \u2026 v8", "tag marks-entered"], ["search path", "4 new nodes", "5 shared"], ["staged: 2 changes", "commit \u2192 v10", "cancel \u2192 nothing"], ["23:47", "66 \u2192 96", "\u201cfix typo\u201d"], ["DIFF v8 \u2192 v11", "BLAME night_user", "@18:00 \u2192 66"], ["verify \u2713", "forge v3", "verify \u2192 v3 forged"], ["undo \u2192 v12", "0 new nodes", "mark back to 66"], ["1.6 M nodes", "3.7 B nodes", "2,280\u00d7 less"]];let di=0,dt=null;
+function drender(){const s=SC[di];dNum.textContent='scene 0'+(di+1)+' / 08';dTitle.textContent=s[0];dText.textContent=s[2];dWho.textContent='presenter · '+s[1];dBar.style.width=(100*(di+1)/8)+'%';
+  dFx.innerHTML=FX[di].map((t,i)=>'<div class="inset" style="padding:16px 18px;min-width:190px'+(i===1?';background:#f2f2f3;color:#111':'')+'"><div class="lbl" style="'+(i===1?'color:#5f5f66':'')+'">'+['before','what happens','result'][i]+'</div><div style="font:600 15px Inter;margin-top:4px">'+t+'</div></div>'+(i<2?'<span style="color:#8a8a91">→</span>':'')).join('');
+  document.querySelectorAll('.scn').forEach((b,i)=>{b.style.background=i===di?'#111113':'transparent';b.style.color=i===di?'#fff':(i<di?'#111113':'#8a8a91');const n=b.querySelector('.sn');n.style.background=i===di?'#fff':(i<di?'#111113':'rgba(17,17,19,.08)');n.style.color=i===di?'#111':(i<di?'#fff':'#5f5f66')})}
+dNext.onclick=()=>{di=(di+1)%8;drender()};dPrev.onclick=()=>{di=(di+7)%8;drender()};
+dPlay.onclick=()=>{if(dt){clearInterval(dt);dt=null;return}dt=setInterval(()=>{di=(di+1)%8;drender()},3000)};
+document.querySelectorAll('.scn').forEach(b=>b.onclick=()=>{di=+b.dataset.i;drender()});
+if(STATIC)di=2;drender();
+</script></body></html>

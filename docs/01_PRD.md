@@ -55,7 +55,7 @@ Values are **strings** (D-01). Every successful change outside a transaction cre
 | FR-09 | `HISTORY key` prints every value the key has held as a coloured timeline with version, time and author (including deletions, rollbacks and undo/redo). |
 | FR-10 | `BLAME key` prints who last changed the key, in which version, when, and with what message. |
 | FR-11 | `AUTHOR name` sets the author for later versions (default `anonymous`). |
-| FR-12 | `LOG` lists versions (number, tags, author, time, message). `LOG --graph` draws them as a timeline (with branches if FR-29 is built). |
+| FR-12 | `LOG` lists versions (number, tags, author, time, message). (The `--graph` option was removed in GUI-01; the GUI shows the timeline instead.) |
 | FR-13 | `RUN file` runs commands from a file without pauses. `HELP [command]` shows the syntax. `EXIT` quits. |
 | FR-14 | `STATS` shows the **memory meter**: versions, live keys, tree nodes allocated by path copying, nodes copy-everything would have allocated, the ratio, plus hash-table size, buckets, load factor and longest chain. |
 
@@ -80,7 +80,6 @@ Values are **strings** (D-01). Every successful change outside a transaction cre
 | FR-26 | **Demo-only forgery.** `TAMPER key value @ref` (only in builds with `CHRONODB_DEMO_TOOLS=ON`) replaces that version's root with a forged tree without re-sealing, to show VERIFY catching it. |
 | FR-27 | **Polished CLI.** ASCII-art banner on start; smart prompt `chronodb[v12 · tag:final · tx 3 staged]>`; colours (green added, red deleted, yellow changed, grey shared, cyan info); `COLOR ON|OFF`; friendly errors (`✖ ... Try LOG.`). |
 | FR-28 | **Guided story demo.** `DEMO [file]` runs `demo/story.txt`: lines starting `#SAY` print narration, `#PAUSE` waits for Enter, `#SCENE` prints a scene title; all other lines run as commands and are echoed. |
-| FR-29 | **(Stretch) Branches.** `BRANCH name [@ref]` starts a new line of history from a version; `CHECKOUT name` switches the head; `BRANCHES` lists them; `LOG --graph` shows forks. |
 
 ## 8. Non-functional requirements
 | ID | Requirement |
@@ -96,7 +95,7 @@ Values are **strings** (D-01). Every successful change outside a transaction cre
 | NFR-09 | With `COLOR OFF` the output is plain text, so tests compare text exactly. |
 
 ## 9. Scope and exclusions
-In scope: §7.1–7.3 (FR-29 is stretch), CLI, tests, benchmark, story demo, report.
+In scope: §7.1–7.3, the CLI (kept as a fully working backup), the desktop GUI (§18), tests, benchmark, story demo, report. Branches (old FR-29) were removed in GUI-01.
 **Removed from earlier drafts:** real persistent deletion (Plan B). Tombstones are kept, and the report explains real deletion as a future improvement. Saving to disk is also removed; EXPORT covers "take something away from the program".
 Out of scope: networking, multiple users at once, nested transactions, a GUI toolkit, garbage collection of old versions.
 
@@ -187,7 +186,6 @@ All demo data is fictional. The repo stays private until grading. `TAMPER` exist
 | AC-24 | FR-24 | `HISTRY` → HISTORY, `DIF` → DIFF, `XYZZY` → no suggestion. |
 | AC-25 | FR-25/26 | VERIFY ALL ✔ on a clean store; after TAMPER of vK, VERIFY reports vK as the first broken version; the seals of earlier versions are unaffected. |
 | AC-26 | FR-14 | STATS ratio = (Σ live keys over all versions) ÷ (nodes allocated), checked against a hand-computed small case. |
-| AC-27 | FR-29 (stretch) | Branch from v3, commit on both branches: each branch reads its own changes; LOG --graph shows the fork. |
 
 ## 16. Risks and open questions
 - R-1 Rotations during path copying (mutating a shared node corrupts history). Mitigation: AC-03 written first; `const` node fields.
@@ -201,3 +199,11 @@ All demo data is fictional. The repo stays private until grading. `TAMPER` exist
 | Date | Reviewer(s) | Decision | Notes |
 |---|---|---|---|
 | [date] | Hamza, Shivam, Farhan | [agreed / changes requested] | v2: visual layer + power features added; Plan B delete and save-to-disk removed |
+
+## 18. Graphical user interface (added in GUI-01)
+A desktop GUI (`chronodb_gui`, Dear ImGui + GLFW + OpenGL) sits on top of the same `ChronoDB` facade; the console `chronodb` stays as a working backup.
+- **One scrolling page, no sidebar.** A sticky frosted-glass top bar (brand, round navigation buttons, live stats with count-up, search with did-you-mean, undo/redo, author picker).
+- **Overview (first screen):** big CHRONODB wordmark with the floating head tree and a version scrubber; dark "selected key" card on the left; dark version list with Restore on the right; toolbar (add key, sample class, 1,000 random keys, edit, group changes = transaction); bottom row (tree view, memory saved, undo, hash-table bars, integrity).
+- **Sections below:** Time Travel (viewing a version, jump to a time with the binary-search steps, what changed, key timeline), Under the Hood (persistent AVL tree, try-an-insert step player on a sandbox, memory), Integrity (seal chain scan, verify, forge v3 in demo builds), Guided Demo (the 8-scene story, run for real on a separate database).
+- **Look:** frosted glass in black, white and grey only; cards slide and fade in while scrolling. Exact values: `gui/design/DESIGN_SPEC.md`; visual source of truth: `gui/design/prototype/index.html` and `gui/design/screens/`.
+- **Rule:** the GUI only calls the facade (plus `pavl::insert` on its own sandbox pool for the insert preview); it never changes a core structure.

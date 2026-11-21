@@ -115,6 +115,8 @@ cmake -S . -B build-release -G Ninja -DCMAKE_BUILD_TYPE=Release -DCHRONODB_DEMO_
 cmake --build build-release
 ./build-release/chronodb_bench
 ```
+Desktop GUI (GUI-02..08): the same configure/build also builds `chronodb_gui` (Dear ImGui + GLFW are downloaded once by CMake FetchContent, so the first configure needs internet). Start it from the project folder: `./build/chronodb_gui`. To build without the GUI: `cmake -S . -B build-console -G Ninja -DCHRONODB_GUI=OFF`.
+
 Run the story demo: start `chronodb` **from the project folder** (so `demo/` and `exports/` paths work), then type `DEMO` (with pauses) or `RUN demo/story.txt` (no pauses). Use the Debug build for the demo, because TAMPER is only compiled in when `CHRONODB_DEMO_TOOLS=ON`.
 
 View exports:

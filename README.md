@@ -11,7 +11,9 @@ Data Structures final project — FAST-NUCES Karachi, Section B. Demo story: *"W
 
 **See it work:** `TREE` and `TREE --compare` (new vs shared nodes) · `TRACE` (every comparison, copy and rotation) · `EXPORT` to `.dot` / offline `.html` · `PLAY` time-lapse · `HASHVIZ` · `STATS` memory meter (path copying vs copy-everything).
 
-**Power features:** time queries `@"2026-11-20 18:00"` and `CLOCK` · tags (`TAG`, `@name`) · `UNDO` / `REDO` · `KEYS prefix*` · did-you-mean for typos · Merkle seals with `VERIFY` (and `TAMPER` in demo builds) · smart prompt, colours and a guided `DEMO` story · (stretch) branches.
+**Desktop GUI:** `chronodb_gui`, a one-page frosted-glass interface over the same database (see below).
+
+**Power features:** time queries `@"2026-11-20 18:00"` and `CLOCK` · tags (`TAG`, `@name`) · `UNDO` / `REDO` · `KEYS prefix*` · did-you-mean for typos · Merkle seals with `VERIFY` (and `TAMPER` in demo builds) · smart prompt, colours and a guided `DEMO` story.
 
 ## Team
 | Roll no. | Name |
@@ -32,7 +34,20 @@ ctest --test-dir build --output-on-failure
 ```
 Windows (MSYS2 UCRT64 g++ + Ninja): the same commands, then `.\build\chronodb.exe`.
 
-Story demo: start `chronodb` **from the project folder**, then type `DEMO` (with pauses) or `RUN demo/story.txt` (no pauses). Use the Debug build: `TAMPER` only exists when `CHRONODB_DEMO_TOOLS=ON`.
+### Desktop GUI
+The first build downloads Dear ImGui and GLFW automatically (internet needed once).
+```
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
+cmake --build build
+./build/chronodb_gui
+```
+Run it from the project folder (it loads fonts from `gui/assets/` and the story from `demo/`). It starts with the story's sample data; `./build/chronodb_gui --empty` starts with an empty database.
+
+**Start with the white “Watch the demo · 49 s” button in the top bar:** it maximises the window and plays a guided tour of every main feature on its own empty database (your data comes back afterwards; Space pauses, Esc exits).
+
+One scrolling page with a sticky glass top bar: **Overview** (selected key, toolbar, CHRONODB wordmark with the floating tree and a version scrubber, version list with Restore), **Time Travel**, **Under the Hood** (step-by-step insert on a sandbox), **Integrity** (verify / forge) and **Guided Demo**. Keyboard: Cmd+Z undo, Cmd+Shift+Z redo, Cmd+F search, 1–5 jump to a section. Screenshots: [report/screens/](report/screens/). Screenshot mode (used for the report): `./build/chronodb_gui --screenshot out.bmp --section 2` (see the top of `gui/src/main_gui.cpp`). Console only, without the GUI: `cmake -S . -B build-console -G Ninja -DCHRONODB_GUI=OFF && cmake --build build-console`.
+
+Story demo (console): start `chronodb` **from the project folder**, then type `DEMO` (with pauses) or `RUN demo/story.txt` (no pauses). Use the Debug build: `TAMPER` only exists when `CHRONODB_DEMO_TOOLS=ON`.
 
 Release build for the benchmark (no TAMPER backdoor):
 ```

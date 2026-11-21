@@ -57,3 +57,18 @@ TEST(undo_back_to_v0_and_zero_nodes) {
     CHECK(!db.get("a", out));
     CHECK_EQ(db.stats().nodesAllocated, nodes);
 }
+
+TEST(can_undo_can_redo_accessors) {
+    // GUI-02 read-only accessors: they mirror the two stacks without changing anything.
+    ChronoDB db;
+    CHECK(!db.canUndo());
+    CHECK(!db.canRedo());
+    db.set("a", "1");
+    CHECK(db.canUndo());
+    CHECK(!db.canRedo());
+    const int head = db.versions().head();
+    CHECK(db.canUndo());                 // asking twice changes nothing
+    CHECK_EQ(db.versions().head(), head);
+    db.undo();
+    CHECK(db.canRedo());
+}
