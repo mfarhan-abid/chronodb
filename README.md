@@ -2,6 +2,8 @@
 
 **A time-travel key-value store that shows its own data structures.**
 
+![ChronoDB desktop interface](report/screens/01_overview.png)
+
 ChronoDB is a command-line key-value store in C++17 that never overwrites anything: every change creates a new immutable version, and every earlier version stays readable by number, tag or clock time. Versions share unchanged data through a persistent AVL tree built with path copying, so a new version costs about log n new nodes instead of a full copy. ChronoDB also makes that idea visible: it draws the tree with new and shared nodes coloured, traces every rotation, exports a picture of two versions sharing memory, and proves that history was not tampered with. All core data structures are written by the team from scratch.
 
 Data Structures final project — FAST-NUCES Karachi, Section B. Demo story: *"Who changed the mark?"*

@@ -107,7 +107,7 @@ code ~/Documents/dsa/"final dsa project"
 cd ~/Documents/dsa
 ```
 ```bash
-gh repo clone mfarhanabid21987-cyber/DSA-FINAL-PROJECT-CHRONODB "final dsa project"
+gh repo clone mfarhan-abid/chronodb "final dsa project"
 ```
 ```bash
 code "final dsa project"
