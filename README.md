@@ -1,74 +1,121 @@
 # ChronoDB
 
-**A time-travel key-value store that shows its own data structures.**
+**A key-value store that never forgets, and draws its own data structures while it works.**
 
-![ChronoDB desktop interface](report/screens/01_overview.png)
+[![build](https://github.com/mfarhan-abid/chronodb/actions/workflows/build.yml/badge.svg)](https://github.com/mfarhan-abid/chronodb/actions/workflows/build.yml)
 
-ChronoDB is a command-line key-value store in C++17 that never overwrites anything: every change creates a new immutable version, and every earlier version stays readable by number, tag or clock time. Versions share unchanged data through a persistent AVL tree built with path copying, so a new version costs about log n new nodes instead of a full copy. ChronoDB also makes that idea visible: it draws the tree with new and shared nodes coloured, traces every rotation, exports a picture of two versions sharing memory, and proves that history was not tampered with. All core data structures are written by the team from scratch.
+![Inserting a key step by step: only the changed path is copied, the rest of the tree is shared. Then a forged version is caught.](docs/images/demo.gif)
 
-Data Structures final project — FAST-NUCES Karachi, Section B. Demo story: *"Who changed the mark?"*
+Every `SET` creates a new immutable version instead of overwriting the old one. You can read any past version by number, tag or clock time, see who changed a value, and check whether history was forged. It is written in C++17, and the core uses no STL containers and no third-party libraries.
 
-## Features
-**Core:** `SET` / `GET` / `DEL` with tombstones · `GET key @ref` for any past version · `RANGE` · `DIFF` with statistics · `ROLLBACK` · `BEGIN` / `COMMIT` / `ABORT` · `HISTORY` · `BLAME` · `LOG` · hash-table fast path for the latest value.
+## Who changed the mark?
 
-**See it work:** `TREE` and `TREE --compare` (new vs shared nodes) · `TRACE` (every comparison, copy and rotation) · `EXPORT` to `.dot` / offline `.html` · `PLAY` time-lapse · `HASHVIZ` · `STATS` memory meter (path copying vs copy-everything).
+At 23:47 someone edits a student's mark. This is real output, with the prompts shortened:
 
-**Desktop GUI:** `chronodb_gui`, a one-page frosted-glass interface over the same database (see below).
-
-**Power features:** time queries `@"2026-11-20 18:00"` and `CLOCK` · tags (`TAG`, `@name`) · `UNDO` / `REDO` · `KEYS prefix*` · did-you-mean for typos · Merkle seals with `VERIFY` (and `TAMPER` in demo builds) · smart prompt, colours and a guided `DEMO` story.
-
-## Team
-| Roll no. | Name |
-|---|---|
-| 25k-0801 | Hamza Safdar |
-| 25k-0580 | Shivam Kumar |
-| 25k-0799 | M. Farhan Abid |
-
-## Build, run, test, demo
-Requirements: a C++17 compiler (Apple clang / g++ / MSVC), CMake ≥ 3.16, Ninja. No third-party libraries. Graphviz is optional (only for viewing `.dot` exports).
-
-macOS / Linux:
 ```
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
-cmake --build build
-ctest --test-dir build --output-on-failure
-./build/chronodb
+> SET marks:sara 96
+OK v4 created
+> GET marks:sara @"2026-11-20 18:00"
+66
+> BLAME marks:sara
+v4 by night_user at 2026-11-20 23:48: "SET marks:sara" -> 96
+> DIFF v3 v4
+~ marks:sara   66 -> 96
+> ROLLBACK v3
+OK v5 created = state of v3 (0 new nodes)
 ```
-Windows (MSYS2 UCRT64 g++ + Ninja): the same commands, then `.\build\chronodb.exe`.
 
-### Desktop GUI
-The first build downloads Dear ImGui and GLFW automatically (internet needed once).
-```
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
+The rollback is a new version too, so the late-night edit stays in the history.
+
+## Keeping every version is cheap
+
+Versions share unchanged data through a persistent AVL tree. An update copies only the path from the root to the changed key, about log n nodes, and points to the old nodes for everything else.
+
+| SETs | Nodes, path copying | Nodes, copying everything | Difference | Time, path copying |
+|---:|---:|---:|---:|---:|
+| 1,000 | 9,356 | 368,674 | 39× | 1.5 ms |
+| 10,000 | 127,919 | 36,962,978 | 289× | 12.9 ms |
+| 100,000 | 1,610,239 | 3,685,137,268 | 2,289× | 131.1 ms |
+
+Release build on an Apple M5, fixed seed. The copy-everything column was measured at 1,000 SETs and calculated for the larger sizes. Run `chronodb_bench` to get your own numbers.
+
+## Try it
+
+You need a C++17 compiler, CMake 3.16 or newer, and Ninja. The first build downloads Dear ImGui and GLFW for the desktop app.
+
+```bash
+git clone https://github.com/mfarhan-abid/chronodb.git
+cd chronodb
+cmake -S . -B build -G Ninja
 cmake --build build
 ./build/chronodb_gui
 ```
-Run it from the project folder (it loads fonts from `gui/assets/` and the story from `demo/`). It starts with the story's sample data; `./build/chronodb_gui --empty` starts with an empty database.
 
-**Start with the white “Watch the demo · 49 s” button in the top bar:** it maximises the window and plays a guided tour of every main feature on its own empty database (your data comes back afterwards; Space pauses, Esc exits).
+Click **Watch the demo** in the top bar for a 49-second tour. For the console version, run `./build/chronodb` and type `DEMO`.
 
-One scrolling page with a sticky glass top bar: **Overview** (selected key, toolbar, CHRONODB wordmark with the floating tree and a version scrubber, version list with Restore), **Time Travel**, **Under the Hood** (step-by-step insert on a sandbox), **Integrity** (verify / forge) and **Guided Demo**. Keyboard: Cmd+Z undo, Cmd+Shift+Z redo, Cmd+F search, 1–5 jump to a section. Screenshots: [report/screens/](report/screens/). Screenshot mode (used for the report): `./build/chronodb_gui --screenshot out.bmp --section 2` (see the top of `gui/src/main_gui.cpp`). Console only, without the GUI: `cmake -S . -B build-console -G Ninja -DCHRONODB_GUI=OFF && cmake --build build-console`.
+Run both from the project folder, because they load fonts and the demo story from there. On Windows, use MSYS2 UCRT64 with g++ and add `.exe` to the program names.
 
-Story demo (console): start `chronodb` **from the project folder**, then type `DEMO` (with pauses) or `RUN demo/story.txt` (no pauses). Use the Debug build: `TAMPER` only exists when `CHRONODB_DEMO_TOOLS=ON`.
+## What it can do
 
-Release build for the benchmark (no TAMPER backdoor):
+| | Commands |
+|---|---|
+| **Travel in time** | `GET key @v3`, `@tag` or `@"2026-11-20 18:00"`, `ROLLBACK`, `UNDO`, `REDO`, `TAG` |
+| **Investigate** | `HISTORY`, `BLAME`, `DIFF`, `LOG` |
+| **Change safely** | `BEGIN`, `COMMIT`, `ABORT`: a transaction becomes one version or nothing |
+| **Query** | `RANGE lo hi`, `KEYS prefix*`, and a hash table for fast reads of the latest value |
+| **See inside** | `TREE --compare` (new and shared nodes), `TRACE` (every copy and rotation), `PLAY`, `HASHVIZ`, `STATS`, `EXPORT` to HTML or Graphviz |
+| **Detect tampering** | `VERIFY` checks a chain of Merkle seals |
+
+![ChronoDB desktop app](report/screens/01_overview.png)
+
+The desktop app covers the same database in five sections: Overview, Time Travel, Under the Hood, Integrity and Guided Demo. More [screenshots](report/screens/).
+
+## How it works
+
+| Structure | Job |
+|---|---|
+| [Persistent AVL tree](src/PersistentAVL.cpp) | Holds the contents of every version, using path copying |
+| [Version table](src/VersionTable.cpp) | Finds a version by number, tag, or time (binary search) |
+| [Hash table](src/HashTable.cpp) | Reads the latest value without walking the tree |
+| [Merkle hashes](src/Merkle.cpp) | Seal each version together with the one before it |
+| [Diff](src/Diff.cpp) | Skips subtrees that two versions share |
+| [Node pool](src/NodePool.cpp) | Owns every node, so shared nodes are freed exactly once |
+
+The [technical design](docs/02_TRD.md) explains the decisions and complexities, and the [report](report/REPORT.md) covers the benchmark and testing.
+
+## Limits
+
+ChronoDB is a learning project, not a production database.
+
+- Data lives in memory only. Nothing is saved to disk.
+- Seals use FNV-1a, which catches simple edits but is not cryptographic and won't stop a determined attacker.
+- `DEL` marks a key as deleted and keeps its node, so memory only grows during a run.
+
+## Development
+
+```bash
+ctest --test-dir build --output-on-failure
 ```
-cmake -S . -B build-release -G Ninja -DCMAKE_BUILD_TYPE=Release -DCHRONODB_DEMO_TOOLS=OFF
-cmake --build build-release
-./build-release/chronodb_bench
-```
-Exports go to `exports/` (open `exports/sharing.html` in a browser). Leak check on macOS: `leaks --atExit -- ./build/chronodb_tests`.
 
-## Member-to-module table
-(Proposed in [docs/03_Implementation_Plan.md](docs/03_Implementation_Plan.md) §2 — confirm in a team meeting.)
+There are 181 tests. Useful build options:
 
-| Member | Core | Insight / power features |
-|---|---|---|
-| **Hamza Safdar** (25k-0801) | NodePool, Persistent AVL (insert, rotations, tombstones, range, prefix) | PointerSet, TREE / --compare, TRACE, EXPORT, PLAY, benchmark |
-| **Shivam Kumar** (25k-0580) | DynamicArray, Merkle/FNV-1a, VersionTable + Clock, HashTable, Rollback consistency, ChangeLog | HASHVIZ, time query, tags, VERIFY/TAMPER, (stretch) branches |
-| **M. Farhan Abid** (25k-0799) | Stack, Diff, Transactions, ChronoDB facade + CLI | STATS meter, coloured DIFF + LOG --graph, UNDO/REDO, smart prompt + did-you-mean, story demo |
+| Option | Effect |
+|---|---|
+| `-DCHRONODB_GUI=OFF` | Console, tests and benchmark only, with nothing to download |
+| `-DCHRONODB_DEMO_TOOLS=OFF` | Removes `TAMPER`, the demo command that forges a version |
+| `-DCHRONODB_ASAN=ON` | AddressSanitizer and UBSan (macOS and Linux) |
 
-## Documents
+For benchmarks, add `-DCMAKE_BUILD_TYPE=Release` and run `chronodb_bench` from that build folder.
+
+## Team and how it was built
+
+ChronoDB is a Data Structures course project from FAST-NUCES Karachi by **Hamza Safdar**, **Shivam Kumar** and **M. Farhan Abid**. The planned module owners are in the [implementation plan](docs/03_Implementation_Plan.md).
+
+The team designed and directed the project. Claude Code wrote most of the implementation, tests and desktop interface. The [report](report/REPORT.md) describes this in detail.
+
+<details>
+<summary>All project documents</summary>
+
 - [CLAUDE.md](CLAUDE.md) — mentor rules for Claude Code
 - [docs/00_Overview.md](docs/00_Overview.md) — lifecycle map, what v2 is, gates
 - [docs/PROPOSAL.md](docs/PROPOSAL.md) — approved course proposal
@@ -85,3 +132,5 @@ Exports go to `exports/` (open `exports/sharing.html` in a browser). Leak check 
 - [report/REPORT_OUTLINE.md](report/REPORT_OUTLINE.md) — final report outline
 - [report/leak_check.txt](report/leak_check.txt) — leak-check evidence (AC-12)
 - [VS_CODE_SETUP_AND_ROADMAP.md](VS_CODE_SETUP_AND_ROADMAP.md) — setup and 8-week roadmap
+
+</details>
