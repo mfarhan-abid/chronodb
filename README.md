@@ -6,6 +6,8 @@
 
 ![Inserting a key step by step: only the changed path is copied, the rest of the tree is shared. Then a forged version is caught.](docs/images/demo.gif)
 
+Led by [M. Farhan Abid](https://github.com/mfarhan-abid), with Hamza Safdar and Shivam Kumar.
+
 Every `SET` creates a new immutable version instead of overwriting the old one. You can read any past version by number, tag or clock time, see who changed a value, and check whether history was forged. It is written in C++17, and the core uses no STL containers and no third-party libraries.
 
 ## Who changed the mark?
@@ -109,9 +111,11 @@ For benchmarks, add `-DCMAKE_BUILD_TYPE=Release` and run `chronodb_bench` from t
 
 ## Team and how it was built
 
-ChronoDB is a Data Structures course project from FAST-NUCES Karachi by **Hamza Safdar**, **Shivam Kumar** and **M. Farhan Abid**. The planned module owners are in the [implementation plan](docs/03_Implementation_Plan.md).
+**[M. Farhan Abid](https://github.com/mfarhan-abid), project lead.** Set up the project, managed the work and directed the implementation of every module.
 
-The team designed and directed the project. Claude Code wrote most of the implementation, tests and desktop interface. The [report](report/REPORT.md) describes this in detail.
+Team members: Hamza Safdar and Shivam Kumar.
+
+ChronoDB is a Data Structures course project from FAST-NUCES Karachi. Claude Code wrote most of the implementation, tests and desktop interface under the lead's direction. The [report](report/REPORT.md) describes this in detail.
 
 <details>
 <summary>All project documents</summary>
