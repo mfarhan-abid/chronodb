@@ -119,6 +119,10 @@ For benchmarks, add `-DCMAKE_BUILD_TYPE=Release` and run `chronodb_bench` from t
 
 ChronoDB is a Data Structures course project from FAST-NUCES Karachi. Claude Code wrote most of the implementation, tests and desktop interface under the lead's direction. The [report](report/REPORT.md) describes this in detail.
 
+## License
+
+[MIT](LICENSE). The bundled fonts keep their own licenses, which are in [gui/assets/fonts](gui/assets/fonts/).
+
 <details>
 <summary>All project documents</summary>
 
