@@ -113,7 +113,9 @@ For benchmarks, add `-DCMAKE_BUILD_TYPE=Release` and run `chronodb_bench` from t
 
 **[M. Farhan Abid](https://github.com/mfarhan-abid), project lead.** Set up the project, managed the work and directed the implementation of every module.
 
-Team members: Hamza Safdar and Shivam Kumar.
+**Shivam Kumar:** testing with data.
+
+**Hamza Safdar:** project pitch.
 
 ChronoDB is a Data Structures course project from FAST-NUCES Karachi. Claude Code wrote most of the implementation, tests and desktop interface under the lead's direction. The [report](report/REPORT.md) describes this in detail.
 
